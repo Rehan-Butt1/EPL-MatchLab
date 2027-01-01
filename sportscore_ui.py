@@ -1,5 +1,6 @@
 """Source-attributed match, squad and player-leader views. No images or raw provider payloads."""
 import html
+from branding import club_heading, badge
 from datetime import datetime
 from zoneinfo import ZoneInfo
 import pandas as pd
@@ -28,7 +29,8 @@ def lineup_view(d):
     x,y=st.columns(2)
     for col,side in [(x,'home'),(y,'away')]:
         with col:
-            st.markdown('**'+labels(d,side)+' / '+(l[side+'_formation'] or 'formation not supplied')+'**')
+            st.markdown(club_heading(labels(d,side),32),unsafe_allow_html=True)
+            st.caption(l[side+'_formation'] or 'Formation not supplied')
             from photos import lookup_photo,render_credit
             rows=l[side+'_xi'];pitch=[];credits=[]
             def player_tile(p):
@@ -93,7 +95,8 @@ def squad_panel(club):
     try:r=squad(club)
     except Exception:st.info('Club squad is temporarily unavailable.');return
     if not r:st.info('No squad published for this club.');return
-    st.subheader(club+' published squad')
+    st.markdown(club_heading(club,34),unsafe_allow_html=True)
+    st.subheader('Published squad')
     st.caption(f'{len(r)} source-listed players; roster, not a confirmed starting XI.')
     st.dataframe(pd.DataFrame(r),hide_index=True,width='stretch')
     from photos import render_photo,render_credit,lookup_photo
@@ -123,7 +126,7 @@ def player_leaders(rows=None):
                         with b:photo=render_photo(player['Player'],player['Club'],width=54)
                         with c:
                             st.markdown('**'+player['Player']+'**')
-                            st.caption(player['Club'])
+                            st.markdown(club_heading(player['Club'],25),unsafe_allow_html=True)
                             render_credit(photo)
                         c1='Goals' if stat=='goals' else 'Assists'
                         d.metric(c1,player[c1])
@@ -142,7 +145,7 @@ def live_panel():
         except Exception:st.warning('Live provider is temporarily unavailable.');return
         if r:
             for m in r:
-                st.markdown('**'+m['home']+' - '+m['away']+'**')
+                st.markdown(club_heading(m['home'],28)+club_heading(m['away'],28),unsafe_allow_html=True)
                 st.write(f"{m['hg']}-{m['ag']}" if m['hg'] is not None and m['ag'] is not None else m['status_text'])
                 if m['minute']:st.caption(m['minute']+' | provider live clock')
         else:st.info('No Premier League matches currently reported live.')
@@ -184,7 +187,7 @@ def goalkeeper_panel(rows):
             a,b,c,d=st.columns([.55,.8,3.2,1.5],vertical_alignment='center');a.markdown('**#'+str(i)+'**')
             with b:photo=render_photo(p['Player'],p['Club'],width=54)
             with c:
-                st.markdown('**'+p['Player']+'**');st.caption(p['Club']);render_credit(photo)
+                st.markdown('**'+p['Player']+'**');st.markdown(club_heading(p['Club'],25),unsafe_allow_html=True);render_credit(photo)
             d.metric('Full-match clean sheets',p['Full-match clean sheets'])
     st.caption(snap['method'])
 

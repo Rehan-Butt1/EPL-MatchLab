@@ -1,6 +1,6 @@
 """Additional team-level MatchLab analysis using only OpenFootball public-domain records."""
 import html
-from branding import badge,club_heading
+from branding import badge,club_heading,fixture_cards
 from urllib.parse import urlencode
 from math import exp,factorial
 import numpy as np
@@ -68,7 +68,7 @@ def prematch(data,fit,rows,go):
     st.dataframe(pd.DataFrame(sm)[['Club','Reported played','Coverage %','PPG','GF per match','GA per match','Recent form']],hide_index=True,width='stretch')
     last=head_to_head(data['rows'],h,a)
     st.subheader('Recent available head-to-head')
-    if last:st.dataframe(df_matches(last[:8]),hide_index=True,width='stretch')
+    if last:st.markdown(fixture_cards(last[:8]),unsafe_allow_html=True)
     else:st.info('No prior head-to-head results available in the source.')
     st.caption('Unreported games are not treated as wins, losses or draws. Form and model inputs are based on known data only.')
 def match_details(rows,go):
@@ -103,13 +103,14 @@ def compare(data,rows,clubs,go):
     st.subheader('Club comparison')
     a,b=st.columns(2)
     h=a.selectbox('Club A',clubs,key='compare_a');away=b.selectbox('Club B',[c for c in clubs if c!=h],key='compare_b')
+    a.markdown(club_heading(h,36),unsafe_allow_html=True);b.markdown(club_heading(away,36),unsafe_allow_html=True)
     sm=[summary(rows,c) for c in (h,away)]
     st.dataframe(pd.DataFrame(sm),hide_index=True,width='stretch')
     chart=pd.DataFrame(sm)[['Club','PPG','GF per match','GA per match']].set_index('Club')
     st.bar_chart(chart,height=240)
     a.button('Open '+h+' hub',on_click=go,args=('Club Hub',None,h),key='comp_h');b.button('Open '+away+' hub',on_click=go,args=('Club Hub',None,away),key='comp_a')
     last=head_to_head(data['rows'],h,away);st.subheader('Known head-to-head')
-    if last:st.dataframe(df_matches(last[:12]),hide_index=True,width='stretch')
+    if last:st.markdown(fixture_cards(last[:12]),unsafe_allow_html=True)
     else:st.info('No prior reported head-to-head results.')
     st.caption('Per-match rates help distinguish club performance from uneven match coverage. Current data comes from the active free source; historical results come from OpenFootball.')
 def compact_table(rows,go,provider_table=None):
@@ -133,6 +134,9 @@ def compact_table(rows,go,provider_table=None):
 def awards(data,current_rows,go):
     st.subheader('Season awards and team leaderboards')
     season=st.selectbox('Choose season',list(reversed(YEARS)),key='awards_season')
+    if season!=CURRENT:
+        from historical_awards import render
+        render(season)
     rows=[r for r in data['rows'] if r['season']==season];clubs=sorted({r[k] for r in rows for k in ('home','away')});s=[summary(rows,c) for c in clubs]
     past=[r for r in rows if r['status']=='Score not yet reported']
     st.caption(f"{sum(r['status']=='Completed' for r in rows)}/380 reported final scores. Awards below are calculated team-stat leaders from the known data, not league/player awards.")
@@ -141,6 +145,7 @@ def awards(data,current_rows,go):
     attack=max(s,key=lambda v:v['GF per match'] if v['GF per match'] is not None else -1)
     defence=min([v for v in s if v['GA per match'] is not None],key=lambda v:v['GA per match'])
     clean=max(s,key=lambda v:v['Clean sheet %'] if v['Clean sheet %'] is not None else -1)
+    for col,team in zip(c,(attack,defence,clean)):col.markdown(club_heading(team['Club'],30),unsafe_allow_html=True)
     c[0].metric('Best scoring rate',attack['Club'],f"{attack['GF per match']} goals/match")
     c[1].metric('Lowest conceded rate',defence['Club'],f"{defence['GA per match']} goals/match")
     c[2].metric('Best clean-sheet rate',clean['Club'],f"{clean['Clean sheet %']}%")

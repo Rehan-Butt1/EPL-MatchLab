@@ -6,7 +6,7 @@ import streamlit as st
 from sportscore_data import key
 
 def token():
-    for name in ('BBS_DATA_API_KEY','BBS_API_KEY'):
+    for name in ('BBS_DATA_API_KEY','BBS_API_DATA_KEY','BBS_API_KEY'):
         value=os.environ.get(name)
         if not value:
             try: value=st.secrets.get(name)

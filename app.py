@@ -121,7 +121,7 @@ if page=='Match prediction':
     st.button('Detailed pre-match analysis',on_click=go,args=('Pre-match analysis',fid,None))
     st.subheader('Recent head-to-head results')
     h2h=sorted([m for m in data['rows'] if m['status']=='Completed' and {m['home'],m['away']}=={r['home'],r['away']}],key=lambda m:m['date'],reverse=True)
-    if h2h:st.dataframe(frame(h2h[:6]),hide_index=True,width='stretch')
+    if h2h:st.markdown(fixture_cards(h2h[:6]),unsafe_allow_html=True)
     else:st.caption('No matching completed results in the open-data archive.')
 elif page=='Live centre':
     from sportscore_ui import live_panel
@@ -178,7 +178,7 @@ elif page=='Fixtures & results':
             st.button('Go to selected prediction',on_click=go,args=('Match prediction',fid,None))
         st.subheader('Match details from available source')
         by={r['id']:r for r in rs};fid2=st.selectbox('Select fixture detail',list(by),format_func=lambda i:label(by[i]))
-        m=by[fid2];st.write(m['home']+'  •  '+result_text(m)+'  •  '+m['away'])
+        m=by[fid2];st.markdown(fixture_cards([m]),unsafe_allow_html=True)
         if m['ht_home'] is not None:st.caption(f"Half-time: {m['ht_home']} – {m['ht_away']}")
         st.button('Open full match details',on_click=go,args=('Match details',fid2,None))
         st.caption('Open full match details for SportScore lineups, match incidents and statistics where supplied.')
@@ -194,11 +194,11 @@ elif page=='Club Hub':
     played=sorted([r for r in rows if r['status']=='Completed' and club in (r['home'],r['away'])],key=lambda r:r['date'],reverse=True)
     future=sorted([r for r in rows if r['status']=='Upcoming' and club in (r['home'],r['away'])],key=lambda r:r['date'])
     st.subheader('Recent known results')
-    if played:st.dataframe(frame(played[:8]),hide_index=True,width='stretch')
+    if played:st.markdown(fixture_cards(played[:8]),unsafe_allow_html=True)
     else:st.caption('No reported final scores for this club.')
     st.subheader('Next fixtures')
     if future:
-        st.dataframe(frame(future[:8]),hide_index=True,width='stretch')
+        st.markdown(fixture_cards(future[:8]),unsafe_allow_html=True)
         r=future[0];st.button('Predict next fixture',on_click=go,args=('Match prediction',r['id'],None))
     from analytics_ui import summary
     v=summary(rows,club)
@@ -249,5 +249,5 @@ else:
     else:st.info('No authorized delayed-data feed is active. Server operator may configure the free Football-Data.org API key; visitors are never asked for a secret.')
     st.markdown('[OpenFootball football.json — Public domain](https://github.com/openfootball/football.json) · [OpenFootball England CC0 text archive](https://github.com/openfootball/england) · [CC0 license](https://github.com/openfootball/england/blob/master/LICENSE.md)')
     st.write('Public-domain JSON fixtures and results are checked against CC0 text archives. When an authorized Football-Data.org key is configured, all 380 current fixtures and 20 table entries are validated by club identity. Both free sources may lag real games.')
-    st.warning('SportScore adds live score/clock, source-confirmed lineups, match events, team squads and player leaderboards where available. Player injuries, individual match ratings, full position-based player XI selection, protected images and video uploads are not included; none are fabricated.')
+    st.info('SportScore adds source-confirmed scores, lineups, events, squads and player leaderboards. The optional Big Balls Sports Data connection supplies reported absences only, not a comprehensive medical feed. Other unsupported data is not fabricated.')
     st.caption('Project by Rehan. Independent educational app, not endorsed by Premier League or member clubs.')
