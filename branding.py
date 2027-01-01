@@ -18,3 +18,7 @@ def brand():
     svg="""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="2" y="2" width="60" height="60" rx="15" fill="#110b24" stroke="#b5ff78" stroke-width="1.5"/><rect x="11" y="10" width="42" height="44" rx="7" fill="none" stroke="#a9a5c4" stroke-opacity=".48" stroke-width="1.2"/><path d="M11 32h42M25 10v8h14v-8M25 54v-8h14v8" fill="none" stroke="#a9a5c4" stroke-opacity=".45" stroke-width="1.2"/><circle cx="32" cy="32" r="7" fill="none" stroke="#a9a5c4" stroke-opacity=".35" stroke-width="1.2"/><path d="M18 43V21L32 36 46 21V43" stroke="#b5ff78" stroke-width="4.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/><path d="M38 16l6-3 5 1" stroke="#f76fbc" stroke-width="2" stroke-linecap="round" fill="none"/></svg>"""
     img='data:image/svg+xml;base64,'+base64.b64encode(svg.encode()).decode()
     return f'<div style="display:flex;align-items:center;gap:12px;margin:4px 0 13px"><img src="{img}" alt="MatchLab original pitch analytics monogram" width="54" height="54" style="flex-shrink:0;border-radius:12px"/><div><b style="font-size:23px;line-height:1.1;letter-spacing:-.8px">MATCHLAB<span style="color:#b5ff78!important">.</span></b><br><small style="font-size:10px;letter-spacing:1.6px">FOOTBALL INTELLIGENCE</small></div></div>'
+
+def favicon_path():
+    from pathlib import Path
+    return str(Path(__file__).with_name("matchlab_icon.png"))
