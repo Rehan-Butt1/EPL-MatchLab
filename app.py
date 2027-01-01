@@ -203,20 +203,15 @@ elif page=='Club Hub':
     st.button('Compare clubs',on_click=go,args=('Team comparison',None,club))
     st.caption('Club monograms are original MatchLab graphics, not official crests. Player portraits, injuries and rosters require an authorized feed.')
 elif page=='League table':
-    st.subheader('League standings' if data.get('provider_table') else 'Calculated table from reported results only')
-    from analytics_ui import compact_table
-    compact_table(rows,go,data.get('provider_table'))
-    if data.get('provider_table'):
-        if sum(r['P'] for r in data['provider_table'])//2!=counts['Completed']:st.warning('Provider results and standings are at different update cutoffs; the displayed standings are the provider table.')
-        st.caption('Football data provided by the Football-Data.org API, free delayed standings.' if data.get('provider')=='football-data.org' and data.get('table_provider')!='SportScore' else 'SportScore current provider standings. Source may update on a different cutoff than the reported match scores.')
-    else:st.caption('Not an official Premier League ranking: 3/1/0 points, sorted by points, goal difference, goals scored and name. Official sanctions and special tie rules are not in this feed. Missing results remain excluded.')
+    st.subheader('League standings')
+    st.caption('Provider-hosted current league table with actual club badges. Refreshes from the source; marks are neither copied nor rehosted by MatchLab.')
+    st.iframe('https://sportscore.com/embed/standings/football/english-premier-league/?theme=light',height=820)
+    st.markdown('[Powered by SportScore](https://sportscore.com/) | [Widget terms](https://sportscore.com/embed/)')
+    club=st.selectbox('Open a club from the standings',clubs,key='standings_club')
+    st.button('Open selected club hub',on_click=go,args=('Club Hub',None,club))
+    st.caption('Club details, results and squads are available in Club Hub. European qualification remains subject to official season rules.')
     from sportscore_ui import provisional_live_table
     provisional_live_table(rows,data.get('provider_table'))
-    with st.expander('Club logos - embedded SportScore standings',expanded=True):
-        st.caption('Free provider-hosted widget shown as published, with its original credit. Club marks are not copied into MatchLab.')
-        import streamlit.components.v1 as components
-        components.iframe('https://sportscore.com/embed/standings/football/english-premier-league/?theme=light',height=650,scrolling=True)
-        st.markdown('[Powered by SportScore](https://sportscore.com/) | [Widget terms](https://sportscore.com/embed/)')
 
 elif page=='Season simulator':
     st.subheader('Conditional season simulation')

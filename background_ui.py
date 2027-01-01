@@ -9,7 +9,7 @@ URL='https://raw.githubusercontent.com/Rehan-Butt1/EPL-MatchLab/matchlab-live/st
 @st.cache_data(ttl=120,show_spinner=False)
 def latest_background():
     try:
-        req=Request(URL,headers={'User-Agent':'MatchLab background status/1.0','Cache-Control':'no-cache'})
+        req=Request(URL+'?check='+str(int(datetime.now(timezone.utc).timestamp()//120)),headers={'User-Agent':'MatchLab background status/1.0','Cache-Control':'no-cache'})
         with urlopen(req,timeout=4) as response:
             data=json.loads(response.read(100_000))
         stamp=datetime.fromisoformat(data['checked_at'])
