@@ -1,7 +1,8 @@
 """Free SportScore API: normalized in-memory derived dashboard data (never raw dumps)."""
-from datetime import datetime,timezone,timedelta
+from datetime import datetime,timezone,timedelta,date
 from zoneinfo import ZoneInfo
 from urllib.parse import urlparse
+from concurrent.futures import ThreadPoolExecutor
 import re,json,hashlib
 import requests
 import streamlit as st
@@ -44,6 +45,10 @@ def fixtures_day(date):
         except (ValueError,TypeError):continue
         if x:out.append(x)
     return out
+@st.cache_data(ttl=86400,show_spinner=False)
+def historical_fixtures_day(date):
+    return fixtures_day(date)
+
 @st.cache_data(ttl=120,show_spinner=False)
 def standings():
     raw=query('standings',{'sport':'football','slug':LEAGUE})
@@ -59,21 +64,43 @@ def matching(row,candidates,exact_time=True):
     hits=[r for r in candidates if r['date']==row['date'] and key(r['home'])==key(row['home']) and key(r['away'])==key(row['away']) and (not exact_time or (row.get('time') and row['time']==r['time']))]
     return hits[0] if len(hits)==1 else None
 def enrich(base,now=None):
-    """Fill only exact nonexisting finals from the last seven UK dates; keep existing provider totals."""
+    """Fill exact unresolved finals for the current season; never overwrite existing scores."""
     now=now or datetime.now(timezone.utc)
     today=now.astimezone(UK).date();earliest=today-timedelta(days=6)
     cur=[r for r in base['rows'] if r['season']==CURRENT]
-    unresolved=[r for r in cur if r['status']=='Score not yet reported' and r.get('date') and earliest.isoformat()<=r['date']<=today.isoformat()]
-    bydate={}
-    for day in sorted({r['date'] for r in unresolved}):
-        try:bydate[day]=fixtures_day(day)
-        except Exception:continue
-    fills={}
+    unresolved=[r for r in cur if r['status']=='Score not yet reported' and r.get('date') and r['date']<=today.isoformat()]
+    # Completed round dates from the fixture calendar include rescheduled dates.
+    days=sorted({r['date'] for r in cur if r.get('date') and r['date']<=today.isoformat()}) if len(unresolved)>1 else sorted({r['date'] for r in unresolved})
+    def fetch_date(day):
+        try:return day,(fixtures_day(day) if day>=earliest.isoformat() else historical_fixtures_day(day))
+        except Exception:return day,[]
+    def get_dates(ds):
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            return dict(pool.map(fetch_date,ds))
+    bydate=get_dates(days)
+    def matches_index():
+        index={}
+        for group in bydate.values():
+            for hit in group:
+                if hit['status']=='finished' and hit['hg'] is not None and hit['ag'] is not None and datetime.fromisoformat(hit['utc'])<=now:
+                    index.setdefault((key(hit['home']),key(hit['away'])),{})[hit['id']]=hit
+        return index
+    index=matches_index()
+    pair_counts={}
+    for r in cur:
+        pair=(key(r['home']),key(r['away']));pair_counts[pair]=pair_counts.get(pair,0)+1
+    missing=[r for r in unresolved if len(index.get((key(r['home']),key(r['away'])),{}))!=1]
+    # Search only nearby dates for reschedules of a still missing unique seasonal pairing.
+    extra=sorted({(date.fromisoformat(r['date'])+timedelta(days=shift)).isoformat() for r in missing for shift in (-2,-1,1,2)}-set(bydate))
+    bydate.update(get_dates([d for d in extra if d<=today.isoformat()]))
+    index=matches_index();fills={}
     for r in unresolved:
-        hit=matching(r,bydate.get(r['date'],[]),True)
-        if hit and hit['status']=='finished' and hit['hg'] is not None and hit['ag'] is not None and datetime.fromisoformat(hit['utc'])<=now:
-            fills[r['id']]={**r,'hg':hit['hg'],'ag':hit['ag'],'status':'Completed','source':'SportScore verified exact fixture','sportscore_id':hit['id']}
-    out={**base,'rows':[fills.get(r['id'],r) for r in base['rows']],'sportscore_filled':len(fills)}
+        pair=(key(r['home']),key(r['away']));candidates=index.get(pair,{})
+        if pair_counts.get(pair)==1 and len(candidates)==1:
+            hit=next(iter(candidates.values()))
+            if abs((date.fromisoformat(hit['date'])-date.fromisoformat(r['date'])).days)<=2:
+                fills[r['id']]={**r,'date':hit['date'],'time':hit['time'],'hg':hit['hg'],'ag':hit['ag'],'status':'Completed','source':'SportScore verified unique current-season fixture','sportscore_id':hit['id']}
+    out={**base,'rows':[fills.get(r['id'],r) for r in base['rows']],'sportscore_filled':len(fills),'primary_status':base.get('mode','')}
     # Use the SportScore provider table if no authorized Football-Data.org table;
     # if the latter exists, do not silently override it.
     if not base.get('provider_table'):
@@ -83,7 +110,7 @@ def enrich(base,now=None):
             if {key(r['Club']) for r in t}!=set(lookup):raise ValueError('Standings club identities differ')
             out['provider_table']=[{**r,'Club':lookup[key(r['Club'])]} for r in t]
             out['provider']='sportscore'
-            out['mode']='SportScore league table and recent verified scores; OpenFootball remaining archive'
+            out['mode']='SportScore league table and exact-matched verified scores; OpenFootball remaining archive'
         except Exception:pass
     if fills or out.get('provider')=='sportscore':
         out['sportscore_used']=True

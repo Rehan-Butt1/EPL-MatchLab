@@ -19,10 +19,20 @@ def configured_token():
         except Exception: token=None
     return str(token).strip() if token else ''
 
+@st.cache_resource
+def last_good_primary():
+    return {}
+
 @st.cache_data(ttl=120,show_spinner=False)
 def cached_feed(key_fingerprint, _token):
     from sportscore_data import enrich
-    return enrich(fetch(_token))
+    base=fetch(_token)
+    memory=last_good_primary()
+    if base.get('provider')=='football-data.org':
+        memory.clear();memory[key_fingerprint]=base
+    elif _token and key_fingerprint in memory:
+        base={**memory[key_fingerprint],'mode':memory[key_fingerprint]['mode']+' | retained last verified snapshot while refresh is unavailable'}
+    return enrich(base)
 
 def feed():
     token=configured_token()
@@ -71,11 +81,12 @@ a,b,c,d=st.columns(4)
 a.metric('Clubs',len(clubs));b.metric('Reported finals',counts['Completed']);c.metric('Upcoming fixtures',counts['Upcoming']);d.metric('Unreported past scores',counts['Score not yet reported'])
 from sportscore_ui import attribution
 attribution()
-if data.get('sportscore_filled'):st.success(f"{data['sportscore_filled']} previously unreported recent result(s) verified by exact SportScore fixture matching.")
+if data.get('sportscore_filled'):st.success(f"{data['sportscore_filled']} previously unreported result(s) verified by verified current-season SportScore fixture matching.")
 if data.get('provider')=='football-data.org':
     st.markdown('Football data provided by the [Football-Data.org API](https://www.football-data.org/) - free **delayed** scores, schedules and standings. Historical seasons: OpenFootball CC0. Not minute-level live data.')
 elif data.get('provider')=='sportscore':
-    st.caption('SportScore league standings and recent verified scores; remaining historical fixtures are OpenFootball. Live scores and detailed lineups appear in dedicated workspaces.')
+    st.caption('SportScore league standings and verified scores; remaining historical fixtures are OpenFootball. Live scores and detailed lineups appear in dedicated workspaces.')
+    st.caption('Primary feed status: '+data.get('primary_status','unavailable'))
 else:
     st.caption('Community-maintained OpenFootball results; not an official or minute-level live feed. Source timestamps and incomplete scores are shown rather than guessed.')
     if data.get('provider')=='fallback':st.warning('Authorized delayed-data feed is unavailable; displaying the partial public-domain source.')
@@ -222,7 +233,7 @@ else:
         cover.append({'Season':y,'Fixtures':len(q),'Reported finals':sum(r['status']=='Completed' for r in q),'Unreported past scores':sum(r['status']=='Score not yet reported' for r in q),'Upcoming':sum(r['status']=='Upcoming' for r in q)})
     st.dataframe(pd.DataFrame(cover),hide_index=True)
     if data.get('provider')=='football-data.org':st.markdown('Football data provided by the [Football-Data.org API](https://www.football-data.org/). Current season results and standings supplied by the authorized free delayed service.')
-    elif data.get('provider')=='sportscore':st.markdown('[Powered by SportScore](https://sportscore.com/). Free table and recent exact-matched results; source can lag.')
+    elif data.get('provider')=='sportscore':st.markdown('[Powered by SportScore](https://sportscore.com/). Free table and exact-matched results; source can lag.')
     else:st.info('No authorized delayed-data feed is active. Server operator may configure the free Football-Data.org API key; visitors are never asked for a secret.')
     st.markdown('[OpenFootball football.json — Public domain](https://github.com/openfootball/football.json) · [OpenFootball England CC0 text archive](https://github.com/openfootball/england) · [CC0 license](https://github.com/openfootball/england/blob/master/LICENSE.md)')
     st.write('Public-domain JSON fixtures and results are checked against CC0 text archives. When an authorized Football-Data.org key is configured, all 380 current fixtures and 20 table entries are validated by club identity. Both free sources may lag real games.')
