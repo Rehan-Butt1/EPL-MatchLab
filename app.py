@@ -1,7 +1,7 @@
 import streamlit as st
 import pandas as pd
 import html,os
-from branding import brand,club_heading,favicon_path
+from branding import brand,club_heading,favicon_path,fixture_cards
 from open_data import fetch,train,table,form,result_text,simulate,CURRENT,YEARS,LABELS
 st.set_page_config(page_title='EPL MatchLab | Open Data',page_icon=favicon_path(),layout='wide')
 st.markdown("""<style>
@@ -161,6 +161,11 @@ elif page=='Fixtures & results':
     rs=[r for r in rows if (mode=='All' or r['status']==mode) and (week=='All' or r['round']==week) and (club=='All' or club in (r['home'],r['away']))]
     rs=sorted(rs,key=lambda r:(r['date'] or '',r.get('time') or '',r['home']))
     if rs:
+        preview=[r for r in rs if r['status']=='Upcoming'][:10] if mode=='All' and week=='All' else rs[:10]
+        if preview:
+            st.markdown('### Fixture cards')
+            st.markdown(fixture_cards(preview),unsafe_allow_html=True)
+            st.caption('Original club-name text shields, not official badges. Full fixture list below.')
         st.dataframe(frame(rs),hide_index=True,width='stretch')
         upcoming={r['id']:r for r in rs if r['status']=='Upcoming'}
         if upcoming:
