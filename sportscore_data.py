@@ -103,16 +103,22 @@ def enrich(base,now=None):
     out={**base,'rows':[fills.get(r['id'],r) for r in base['rows']],'sportscore_filled':len(fills),'primary_status':base.get('mode','')}
     # Use the SportScore provider table if no authorized Football-Data.org table;
     # if the latter exists, do not silently override it.
-    if not base.get('provider_table'):
+    if not base.get('provider_table') or fills:
         try:
             lookup={key(c):c for r in cur for c in [r['home'],r['away']]}
             t=standings()
             if {key(r['Club']) for r in t}!=set(lookup):raise ValueError('Standings club identities differ')
-            out['provider_table']=[{**r,'Club':lookup[key(r['Club'])]} for r in t]
-            out['provider']='sportscore'
-            out['mode']='SportScore league table and exact-matched verified scores; OpenFootball remaining archive'
+            candidate=[{**r,'Club':lookup[key(r['Club'])]} for r in t]
+            old_table=base.get('provider_table') or []
+            finished=sum(r['status']=='Completed' and r['season']==CURRENT for r in out['rows'])
+            n=sum(r['P'] for r in candidate)//2;old_n=sum(r['P'] for r in old_table)//2
+            if not old_table or (n>old_n and n<=finished):
+                out['provider_table']=candidate;out['table_provider']='SportScore'
+                if not old_table:
+                    out['provider']='sportscore'
+                    out['mode']='SportScore league table and exact-matched verified scores; OpenFootball remaining archive'
         except Exception:pass
-    if fills or out.get('provider')=='sportscore':
+    if fills or out.get('provider')=='sportscore' or out.get('table_provider')=='SportScore':
         out['sportscore_used']=True
         out['revision']=hashlib.sha256(json.dumps([out['rows'],out.get('provider_table')],ensure_ascii=False,sort_keys=True).encode()).hexdigest()[:16]
     return out
@@ -162,7 +168,7 @@ def squad(club):
     for p in raw.get('squad',[]) or []:
         if p.get('name'):result.append({'Player':text(p['name']),'Position':text(p.get('position'),30),'Nationality':text(p.get('country'),40),'Age':num(p.get('age'))})
     return result
-@st.cache_data(ttl=1800,show_spinner=False)
+@st.cache_data(ttl=120,show_spinner=False)
 def leaders(stat):
     if stat not in ('goals','assists'):raise ValueError('Invalid leader metric')
     raw=query('topscorers',{'sport':'football','slug':LEAGUE,'stat':stat})

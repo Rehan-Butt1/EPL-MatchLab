@@ -206,8 +206,10 @@ elif page=='League table':
     compact_table(rows,go,data.get('provider_table'))
     if data.get('provider_table'):
         if sum(r['P'] for r in data['provider_table'])//2!=counts['Completed']:st.warning('Provider results and standings are at different update cutoffs; the displayed standings are the provider table.')
-        st.caption('Football data provided by the Football-Data.org API, free delayed standings.' if data.get('provider')=='football-data.org' else 'SportScore current provider standings. Source may update on a different cutoff than the reported match scores.')
+        st.caption('Football data provided by the Football-Data.org API, free delayed standings.' if data.get('provider')=='football-data.org' and data.get('table_provider')!='SportScore' else 'SportScore current provider standings. Source may update on a different cutoff than the reported match scores.')
     else:st.caption('Not an official Premier League ranking: 3/1/0 points, sorted by points, goal difference, goals scored and name. Official sanctions and special tie rules are not in this feed. Missing results remain excluded.')
+    from sportscore_ui import provisional_live_table
+    provisional_live_table(rows,data.get('provider_table'))
 
 elif page=='Season simulator':
     st.subheader('Conditional season simulation')

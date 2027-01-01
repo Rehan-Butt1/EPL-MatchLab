@@ -40,6 +40,7 @@ def lineup_view(d):
             bench=l[side+'_subs']
             if bench:st.dataframe(pd.DataFrame([player_row(p,d,side) for p in bench]),hide_index=True,width='stretch')
             else:st.caption('Bench not supplied.')
+@st.fragment(run_every="120s")
 def detail_panel(row):
     attribution()
     try:d=for_fixture(row)
@@ -49,7 +50,8 @@ def detail_panel(row):
         a,b,c=st.columns(3);a.metric(d['home'],d['hg']);b.metric('Full time',f"{d['hg']}-{d['ag']}");c.metric(d['away'],d['ag'])
         if row['status']=='Completed' and (row['hg'],row['ag'])!=(d['hg'],d['ag']):st.warning('SportScore final score differs from the existing results feed; the two sources are not silently reconciled.')
     elif d.get('minute'):
-        st.caption('Provider live minute: '+d['minute'])
+        a,b,c=st.columns(3);a.metric(d['home'],d['hg'] if d['hg'] is not None else '-');b.metric('Live minute',d['minute']);c.metric(d['away'],d['ag'] if d['ag'] is not None else '-')
+        st.caption('Provider live clock and score; refreshes every 120 seconds.')
     st.caption(' | '.join(x for x in (d['round'],d['venue'],'Referee: '+d['referee'] if d['referee'] else '',d['status_text']) if x))
     if d['ht_home'] is not None and d['ht_away'] is not None:st.caption(f"Provider half-time score: {d['ht_home']}-{d['ht_away']}")
     tabs=st.tabs(['Starting XI & bench','Match events','Match statistics'])
@@ -94,6 +96,7 @@ def squad_panel(club):
                 with b:
                     st.markdown('**'+p['Player']+'**')
                     render_credit(photo)
+@st.fragment(run_every="120s")
 def player_leaders(rows=None):
     attribution()
     t=st.tabs(['Golden Boot','Top assists','Golden Glove'])
@@ -119,6 +122,7 @@ def player_leaders(rows=None):
             else:st.info('The provider has not supplied this leaderboard.')
     with t[2]:
         goalkeeper_panel(rows)
+    st.caption('Goals and assists refresh every two minutes while this panel is active; goalkeeper totals update after newly completed results are verified.')
     st.caption('Current-season provider leaders, not official award selections. Match-by-match credited-assist detail, individual match ratings and a complete position-based Team of the Season XI are not guaranteed by this source; none are fabricated.')
 def live_panel():
     attribution()
@@ -138,7 +142,7 @@ def live_panel():
         if today:
             st.subheader("Today's reported fixtures")
             st.dataframe(pd.DataFrame([{'Home':m['home'],'Away':m['away'],'Kickoff':m['time'],'Status':m['status_text'],'Score':f"{m['hg']}-{m['ag']}" if m['hg'] is not None and m['ag'] is not None else ''} for m in today]),hide_index=True,width='stretch')
-        st.caption('Refreshes every 90 seconds while the page is active; provider updates can lag.')
+        st.caption('Refreshes every 90 seconds while the page is active; provider updates can lag. Open Match details for a selected fixture to see updated events and lineups.')
     pulse()
 
 
@@ -173,3 +177,37 @@ def goalkeeper_panel(rows):
                 st.markdown('**'+p['Player']+'**');st.caption(p['Club']);render_credit(photo)
             d.metric('Full-match clean sheets',p['Full-match clean sheets'])
     st.caption(snap['method'])
+
+
+@st.fragment(run_every='90s')
+def provisional_live_table(rows,base_table=None):
+    from open_data import table
+    try:active=live()
+    except Exception:st.caption('Live provisional standings source unavailable.');return
+    if not active:return
+    if any(r['status']=='Score not yet reported' and all(not (key(r['home'])==key(m['home']) and key(r['away'])==key(m['away'])) for m in active) for r in rows):
+        st.caption('Provisional standings are not calculated while unrelated past scores are missing.');return
+    finals=[r for r in rows if r['status']=='Completed'];base=base_table or table(rows)
+    if sum(r['P'] for r in base)!=2*len(finals):
+        st.caption('Provisional standings wait for a confirmed final-results table cutoff.');return
+    import copy
+    indexed={key(r['Club']):copy.deepcopy(r) for r in base};used=0
+    for m in active:
+        if m['hg'] is None or m['ag'] is None:continue
+        matches=[r for r in rows if key(r['home'])==key(m['home']) and key(r['away'])==key(m['away']) and r['date']==m['date']]
+        if len(matches)!=1 or matches[0]['status']=='Completed':continue
+        h=indexed.get(key(m['home']));a=indexed.get(key(m['away']))
+        if not h or not a:continue
+        hg,ag=m['hg'],m['ag']
+        for row,gf,ga in ((h,hg,ag),(a,ag,hg)):
+            row['P']+=1;row['GF']+=gf;row['GA']+=ga;row['GD']=row['GF']-row['GA']
+            if gf>ga:row['W']+=1;row['Pts']+=3
+            elif gf==ga:row['D']+=1;row['Pts']+=1
+            else:row['L']+=1
+        used+=1
+    if not used:return
+    source=sorted(indexed.values(),key=lambda x:(-x['Pts'],-x['GD'],-x['GF'],x['Club']))
+    st.subheader('Provisional live table - if current scores hold')
+    st.caption('Independent as-if standings for '+str(used)+' verified in-play fixtures. Not official final points; auto-refresh every 90 seconds.')
+    st.dataframe(pd.DataFrame([{'Rank':i,'Club':r['Club'],'P':r['P'],'W':r['W'],'D':r['D'],'L':r['L'],'GF':r['GF'],'GA':r['GA'],'GD':r['GD'],'Pts':r['Pts']} for i,r in enumerate(source,1)]),hide_index=True,width='stretch')
+    attribution()
