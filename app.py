@@ -9,13 +9,22 @@ st.markdown("""<style>
 [data-testid="stMetric"]{background:white;border:1px solid #e1dbe5;border-top:3px solid #df0079;padding:10px;border-radius:12px}[data-testid="stMetricValue"]{font-size:24px;font-weight:800}
 [data-testid="stVerticalBlockBorderWrapper"]{background:#fff;border-radius:12px}h1,h2,h3{color:#310b3e}
 </style>""",unsafe_allow_html=True)
-@st.cache_data(ttl=1800,show_spinner=False)
-def feed():
+import hashlib
+
+def configured_token():
     token=os.environ.get('FOOTBALL_DATA_API_KEY')
     if not token:
-        try:token=st.secrets.get('FOOTBALL_DATA_API_KEY')
-        except Exception:token=None
-    return fetch(token)
+        try: token=st.secrets.get('FOOTBALL_DATA_API_KEY')
+        except Exception: token=None
+    return str(token).strip() if token else ''
+
+@st.cache_data(ttl=1800,show_spinner=False)
+def cached_feed(key_fingerprint, _token):
+    return fetch(_token)
+
+def feed():
+    token=configured_token()
+    return cached_feed(hashlib.sha256(token.encode()).hexdigest() if token else 'unconfigured', token)
 
 @st.cache_data(ttl=1800,show_spinner='Training chronological open-data models…')
 def model(data):return train(data)
@@ -45,7 +54,7 @@ with st.sidebar:
             st.session_state['public_page']='Club Hub';st.session_state['club_selection']=wanted;st.session_state['_query_club']=wanted
     page=st.radio('Workspace',pages,key='public_page')
     if st.button('Refresh open data'):
-        feed.clear();model.clear();st.rerun()
+        cached_feed.clear();model.clear();st.rerun()
     @st.fragment(run_every='30m')
     def pulse():
         latest=feed()
@@ -53,6 +62,7 @@ with st.sidebar:
         st.caption('Checks the community-maintained open-data source every 30 minutes while this dashboard is active.')
         st.caption('Checked: '+latest['stamp'][:19]+' UTC')
         st.caption(latest['mode'])
+        st.caption('API token configured' if configured_token() else 'API token not detected in app secrets')
     pulse()
 st.markdown(f'<div class="mast"><small>EPL MATCHLAB / PUBLIC-DOMAIN EDITION</small><h1>{html.escape(page)}</h1></div>',unsafe_allow_html=True)
 a,b,c,d=st.columns(4)

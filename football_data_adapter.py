@@ -63,6 +63,8 @@ def authorized(base,token):
         r=requests.get(API+'/matches',headers=headers,params=params,timeout=15);r.raise_for_status()
         s=requests.get(API+'/standings',headers=headers,params=params,timeout=15);s.raise_for_status()
         return merge(base,r.json(),s.json())
-    except Exception:
-        # No exception detail or credential is logged, rendered, or persisted.
-        return {**base,'mode':base['mode']+' | authorized delayed feed unavailable; using partial public-domain results','provider':'fallback'}
+    except Exception as e:
+        # Safe classification only; never expose response, request or token.
+        status=getattr(getattr(e,'response',None),'status_code',None)
+        reason=('API rejected authorization' if status in (401,403) else 'API rate limit reached' if status==429 else 'API request unavailable' if isinstance(e,requests.RequestException) else 'Provider fixture or table validation failed')
+        return {**base,'mode':base['mode']+' | '+reason+'; using partial public-domain results','provider':'fallback'}
