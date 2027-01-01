@@ -210,6 +210,11 @@ elif page=='League table':
     else:st.caption('Not an official Premier League ranking: 3/1/0 points, sorted by points, goal difference, goals scored and name. Official sanctions and special tie rules are not in this feed. Missing results remain excluded.')
     from sportscore_ui import provisional_live_table
     provisional_live_table(rows,data.get('provider_table'))
+    with st.expander('Club logos - embedded SportScore standings',expanded=True):
+        st.caption('Free provider-hosted widget shown as published, with its original credit. Club marks are not copied into MatchLab.')
+        import streamlit.components.v1 as components
+        components.iframe('https://sportscore.com/embed/standings/football/english-premier-league/?theme=light',height=650,scrolling=True)
+        st.markdown('[Powered by SportScore](https://sportscore.com/) | [Widget terms](https://sportscore.com/embed/)')
 
 elif page=='Season simulator':
     st.subheader('Conditional season simulation')

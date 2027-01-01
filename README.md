@@ -43,3 +43,5 @@ The documented SportScore API (https://sportscore.com/developers/football-api/) 
 **Derived keeper leaderboard:** `golden_glove_snapshot.json` contains only a MatchLab-computed aggregate, with source/coverage/as-of metadata, not raw provider records. The dashboard can refresh this conservative calculation using the attributed SportScore data. It is not the official Golden Glove; unknown cases are excluded. The injury page links to current official news, without republishing the articles.
 
 **Player photo rights:** `photos.py` contains individually verified Wikimedia Commons photo links, author, exact source and per-file license attribution. Only approved reuse licenses are shown, and missing identities use placeholders. Images and private/paid datasets are not committed.
+
+MatchLab club colors and text shields are original. A free provider-hosted SportScore standings widget is embedded as supplied, with visible provider credit (https://sportscore.com/embed/); third-party marks are not copied into the project. Confirmed starting XI cards use the same individually licensed, attributed Commons photos when available.

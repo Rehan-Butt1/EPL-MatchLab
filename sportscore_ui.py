@@ -29,12 +29,22 @@ def lineup_view(d):
     for col,side in [(x,'home'),(y,'away')]:
         with col:
             st.markdown('**'+labels(d,side)+' / '+(l[side+'_formation'] or 'formation not supplied')+'**')
-            rows=l[side+'_xi'];pitch=[]
+            from photos import lookup_photo,render_credit
+            rows=l[side+'_xi'];pitch=[];credits=[]
+            def player_tile(p):
+                rec=lookup_photo(p['Player'],labels(d,side));name=html.escape(p['Player']);initials=''.join(n[0] for n in p['Player'].split() if n)[:2].upper()
+                if rec:
+                    credits.append(rec);visual=f'<img src="{html.escape(rec["url"],quote=True)}" alt="{name}" style="display:block;width:38px;height:38px;object-fit:contain;border-radius:6px;margin:0 auto 3px;background:white"/>'
+                else:visual=f'<span style="display:block;width:35px;height:35px;border-radius:50%;margin:0 auto 3px;background:#d4e9d4;color:#345b3b;font-size:13px;font-weight:bold;line-height:35px" title="No verified reusable photo">{html.escape(initials)}</span>'
+                events=player_row(p,d,side).get('Events','')
+                return '<div style="background:#eaf7ec;color:#16351b;border-radius:8px;padding:5px;font-size:10px;min-width:43px;text-align:center;max-width:102px">'+visual+'<b>'+html.escape(str(p['No.'] or ''))+'</b><br>'+name+('<br><small>'+html.escape(events)+'</small>' if events else '')+'</div>'
             for role in ('F','M','D','G'):
                 r=[p for p in rows if p['Position']==role]
                 if not r:continue
-                pitch.append('<div style="display:flex;justify-content:center;gap:5px;margin:5px 0">'+''.join('<div style="background:#eaf7ec;color:#16351b;border-radius:8px;padding:6px;font-size:11px;min-width:42px;text-align:center"><b>'+html.escape(str(p['No.'] or ''))+'</b><br>'+html.escape(p['Player'])+'</div>' for p in r)+'</div>')
+                pitch.append('<div style="display:flex;justify-content:center;gap:4px;margin:5px 0">'+''.join(player_tile(p) for p in r)+'</div>')
             if pitch:st.markdown('<div style="background:#177045;padding:8px;border-radius:9px;border:2px solid #bad8c4">'+''.join(pitch)+'</div>',unsafe_allow_html=True)
+            st.caption('Photographs only where independently verified reusable; initials otherwise.')
+            for rec in credits:render_credit(rec)
             st.dataframe(pd.DataFrame([player_row(p,d,side) for p in rows]),hide_index=True,width='stretch')
             st.markdown('**Bench ('+str(len(l[side+'_subs']))+')**')
             bench=l[side+'_subs']
