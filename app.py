@@ -76,6 +76,8 @@ with st.sidebar:
         st.caption(latest['mode'])
         st.caption('API token configured' if configured_token() else 'API token not detected in app secrets')
     pulse()
+    from background_ui import background_status
+    background_status()
 st.markdown(f'<div class="mast"><small>EPL MATCHLAB / FREE DATA EDITION</small><h1>{html.escape(page)}</h1></div>',unsafe_allow_html=True)
 a,b,c,d=st.columns(4)
 a.metric('Clubs',len(clubs));b.metric('Reported finals',counts['Completed']);c.metric('Upcoming fixtures',counts['Upcoming']);d.metric('Unreported past scores',counts['Score not yet reported'])

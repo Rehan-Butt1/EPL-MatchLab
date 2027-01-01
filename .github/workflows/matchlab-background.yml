@@ -1,0 +1,46 @@
+name: MatchLab background data check
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: matchlab-background
+  cancel-in-progress: false
+jobs:
+  poll:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Poll provider and publish verified aggregate
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          STATE_DIR="$RUNNER_TEMP/matchlab-live"
+          set +e
+          git ls-remote --exit-code --heads origin refs/heads/matchlab-live >/dev/null
+          status=$?
+          set -e
+          if [ "$status" -eq 0 ]; then
+            git fetch --depth=1 origin refs/heads/matchlab-live:refs/remotes/origin/matchlab-live
+            git worktree add --detach "$STATE_DIR" refs/remotes/origin/matchlab-live
+          elif [ "$status" -eq 2 ]; then
+            git worktree add --detach "$STATE_DIR" HEAD
+            git -C "$STATE_DIR" switch --orphan matchlab-live
+          else
+            exit "$status"
+          fi
+          python3 background_sync.py --output "$STATE_DIR/status.json"
+          git -C "$STATE_DIR" add -- status.json
+          if git -C "$STATE_DIR" diff --cached --quiet; then
+            echo "No publication needed."
+          else
+            git -C "$STATE_DIR" commit -m 'Update derived MatchLab data status'
+            git -C "$STATE_DIR" push origin HEAD:refs/heads/matchlab-live
+          fi
