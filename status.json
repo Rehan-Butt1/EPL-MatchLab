@@ -1,0 +1,17 @@
+{
+  "checked_at": "2027-01-01T22:47:36+00:00",
+  "clubs": 20,
+  "fingerprint": "156f2442ceac6b6903fa8f6d94aaf84a72abf2c5d090d1ece8e15a1436f67c9e",
+  "fixture_status_counts": {
+    "finished": 1
+  },
+  "fixture_window_uk": [
+    "2026-12-31",
+    "2027-01-01"
+  ],
+  "leaderboards_verified": true,
+  "schema": 1,
+  "source": "SportScore",
+  "source_url": "https://sportscore.com/",
+  "table_completed_matches": 181
+}
