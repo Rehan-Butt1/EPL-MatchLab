@@ -99,7 +99,7 @@ def frame(rs):
     return pd.DataFrame([{'Date':r['date'],'Local kickoff':r.get('time') or 'TBC','Round':r['round'],'Home':r['home'],'Away':r['away'],'Score / status':result_text(r)} for r in rs])
 def match_prob(r):
     p=fit['forecasts'][r['id']]
-    st.markdown(f"### {r['home']}  vs  {r['away']}")
+    st.markdown(club_heading(r["home"])+club_heading(r["away"]),unsafe_allow_html=True)
     cols=st.columns(3)
     for col,tag,val in zip(cols,LABELS,p):col.metric(tag,f'{val:.1%}')
     st.bar_chart(pd.DataFrame({'Outcome':LABELS,'Probability':[v*100 for v in p]}).set_index('Outcome'),height=220)
@@ -152,8 +152,11 @@ elif page=='Players & lineups':
     st.subheader('League player leaders')
     player_leaders(rows)
 elif page=='Injuries & availability':
-    from analytics_ui import unavailable
-    unavailable(page)
+    from absence_data import panel
+    panel(clubs)
+    st.markdown('### Official current-season availability news')
+    st.link_button('Premier League injury news - all 20 clubs','https://www.premierleague.com/en/latest-player-injuries')
+    st.link_button('Official club-by-club updates','https://www.premierleague.com/en/news/4450606/latest-premier-league-player-injuries-club-by-club-news/')
     st.markdown('[Official Premier League club information](https://www.premierleague.com/en/clubs)')
 
 elif page=='Fixtures & results':
