@@ -66,7 +66,7 @@ def parse(payload,now=None):
             status='Completed' if ft is not None else 'Upcoming' if kick and kick>now and (m.get('time') or kick.date()>now.astimezone(UK).date()) else 'Score not yet reported'
             rows.append({'id':y+'|'+h+'|'+a,'season':y,'round':m['round'],'date':m.get('date'),'time':m.get('time'),'home':h,'away':a,'hg':ft[0] if ft else None,'ag':ft[1] if ft else None,'ht_home':ht[0] if isinstance(ht,list) and len(ht)==2 else None,'ht_away':ht[1] if isinstance(ht,list) and len(ht)==2 else None,'status':status,'source':origin or 'OpenFootball schedule'})
     return rows
-def fetch():
+def fetch_open():
     """Fetch independently licensed sources; use all-or-nothing validated seed on failure."""
     try:
         payload={}
@@ -74,12 +74,17 @@ def fetch():
             r=requests.get(url,timeout=15,headers={'User-Agent':'EPL MatchLab open-data educational app'});r.raise_for_status();payload[name]=r.text
         rows=parse(payload)
         stamp=datetime.now(timezone.utc).isoformat()
-        return {'rows':rows,'stamp':stamp,'mode':'OpenFootball fetched','revision':hashlib.sha256(''.join(payload.values()).encode()).hexdigest()[:12]}
+        return {'rows':rows,'stamp':stamp,'mode':'OpenFootball fetched','revision':hashlib.sha256((''.join(payload.values())+'|'+''.join(r['status'] for r in rows)).encode()).hexdigest()[:12]}
     except Exception:
         manifest=json.loads((DATA/'seed_manifest.json').read_text(encoding='utf-8'))
         payload={name:(DATA/name).read_text(encoding='utf-8') for name in URLS}
         rows=parse(payload)
-        return {'rows':rows,'stamp':manifest['fetched_utc'],'mode':'Bundled open-data snapshot; refresh unavailable','revision':hashlib.sha256(''.join(payload.values()).encode()).hexdigest()[:12]}
+        return {'rows':rows,'stamp':manifest['fetched_utc'],'mode':'Bundled open-data snapshot; refresh unavailable','revision':hashlib.sha256((''.join(payload.values())+'|'+''.join(r['status'] for r in rows)).encode()).hexdigest()[:12]}
+def fetch(api_key=None):
+    base=fetch_open()
+    if not api_key:return base
+    from football_data_adapter import authorized
+    return authorized(base,api_key)
 def outcome(hg,ag):return 0 if hg>ag else 1 if hg==ag else 2
 class TeamState:
     def __init__(self):self.elo=defaultdict(lambda:1500.0);self.games=defaultdict(lambda:deque(maxlen=10));self.home=defaultdict(lambda:deque(maxlen=5));self.away=defaultdict(lambda:deque(maxlen=5))

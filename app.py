@@ -1,6 +1,6 @@
 import streamlit as st
 import pandas as pd
-import html
+import html,os
 from open_data import fetch,train,table,form,result_text,simulate,CURRENT,YEARS,LABELS
 st.set_page_config(page_title='EPL MatchLab | Open Data',page_icon='⚽',layout='wide')
 st.markdown("""<style>
@@ -10,35 +10,59 @@ st.markdown("""<style>
 [data-testid="stVerticalBlockBorderWrapper"]{background:#fff;border-radius:12px}h1,h2,h3{color:#310b3e}
 </style>""",unsafe_allow_html=True)
 @st.cache_data(ttl=1800,show_spinner=False)
-def feed():return fetch()
+def feed():
+    token=os.environ.get('FOOTBALL_DATA_API_KEY')
+    if not token:
+        try:token=st.secrets.get('FOOTBALL_DATA_API_KEY')
+        except Exception:token=None
+    return fetch(token)
+
 @st.cache_data(ttl=1800,show_spinner='Training chronological open-data models…')
 def model(data):return train(data)
 data=feed();fit=model(data)
 rows=[r for r in data['rows'] if r['season']==CURRENT];clubs=sorted({r[k] for r in rows for k in ('home','away')});counts={s:sum(r['status']==s for r in rows) for s in ['Completed','Upcoming','Score not yet reported']}
-pages=['Match prediction','Fixtures & results','Club Hub','League table','Season simulator','Model evaluation','Source coverage']
+pages=['Match prediction','Pre-match analysis','Fixtures & results','Match details','Club Hub','Team comparison','League table','Season dashboard','Season awards','Players & lineups','Injuries & availability','Season simulator','Model evaluation','Source coverage']
 def go(page,match=None,club=None):
     st.session_state['public_page']=page
-    if match is not None:st.session_state['match_selection']=match
-    if club is not None:st.session_state['club_selection']=club
+    if match is not None:
+        st.session_state['match_selection']=match
+        if page=='Pre-match analysis':st.session_state['prematch_selection']=match
+        if page=='Match details':
+            st.session_state['detail_selection']=match
+            selected=next((r for r in rows if r['id']==match),None)
+            if selected:st.session_state['detail_filter']=selected['status']
+    if club is not None:
+        st.session_state['club_selection']=club
+        if page=='Team comparison':st.session_state['compare_a']=club
 with st.sidebar:
     st.title('EPL MatchLab')
     st.caption('Project by Rehan')
     st.caption('OPEN DATA EDITION • Independent football analytics')
+    query=st.query_params
+    if query.get('view')=='club' and query.get('club') in clubs:
+        wanted=query.get('club')
+        if st.session_state.get('_query_club')!=wanted:
+            st.session_state['public_page']='Club Hub';st.session_state['club_selection']=wanted;st.session_state['_query_club']=wanted
     page=st.radio('Workspace',pages,key='public_page')
     if st.button('Refresh open data'):
         feed.clear();model.clear();st.rerun()
     @st.fragment(run_every='30m')
     def pulse():
         latest=feed()
-        if latest['revision']!=data['revision']:st.rerun(scope='app')
-        st.caption('Checks the daily open-data source every 30 minutes while this dashboard is active.')
+        if latest['revision']!=data['revision'] or latest.get('provider')!=data.get('provider'):st.rerun(scope='app')
+        st.caption('Checks the community-maintained open-data source every 30 minutes while this dashboard is active.')
+        st.caption('Checked: '+latest['stamp'][:19]+' UTC')
+        st.caption(latest['mode'])
     pulse()
-    st.caption('Checked: '+data['stamp'][:19]+' UTC')
-    st.caption(data['mode'])
 st.markdown(f'<div class="mast"><small>EPL MATCHLAB / PUBLIC-DOMAIN EDITION</small><h1>{html.escape(page)}</h1></div>',unsafe_allow_html=True)
 a,b,c,d=st.columns(4)
 a.metric('Clubs',len(clubs));b.metric('Reported finals',counts['Completed']);c.metric('Upcoming fixtures',counts['Upcoming']);d.metric('Unreported past scores',counts['Score not yet reported'])
-st.caption('Community-maintained OpenFootball daily results; not an official or minute-level live feed. Source timestamps and incomplete scores are shown rather than guessed.')
+if data.get('provider')=='football-data.org':
+    st.markdown('Football data provided by the [Football-Data.org API](https://www.football-data.org/) - free **delayed** scores, schedules and standings. Historical seasons: OpenFootball CC0. Not minute-level live data.')
+else:
+    st.caption('Community-maintained OpenFootball results; not an official or minute-level live feed. Source timestamps and incomplete scores are shown rather than guessed.')
+    if data.get('provider')=='fallback':st.warning('Authorized delayed-data feed is unavailable; displaying the partial public-domain source.')
+
 if counts['Score not yet reported']:st.warning(f"{counts['Score not yet reported']} scheduled games are in the past with no final score in the source. Table and club form are partial; predictions use known results only.")
 def label(r):return f"{r['round']} | {r['date']} {r.get('time') or 'TBC'} | {r['home']} – {r['away']}"
 def frame(rs):
@@ -64,10 +88,29 @@ if page=='Match prediction':
         col.button('Open '+club+' club hub',on_click=go,args=('Club Hub',None,club),key='club_'+club)
     if st.button('Run prediction',type='primary'):st.session_state['prediction_requested']=fid
     if st.session_state.get('prediction_requested')==fid:match_prob(r)
+    st.button('Detailed pre-match analysis',on_click=go,args=('Pre-match analysis',fid,None))
     st.subheader('Recent head-to-head results')
     h2h=sorted([m for m in data['rows'] if m['status']=='Completed' and {m['home'],m['away']}=={r['home'],r['away']}],key=lambda m:m['date'],reverse=True)
     if h2h:st.dataframe(frame(h2h[:6]),hide_index=True,width='stretch')
     else:st.caption('No matching completed results in the open-data archive.')
+elif page=='Pre-match analysis':
+    from analytics_ui import prematch
+    prematch(data,fit,rows,go)
+elif page=='Match details':
+    from analytics_ui import match_details
+    match_details(rows,go)
+elif page=='Team comparison':
+    from analytics_ui import compare
+    compare(data,rows,clubs,go)
+elif page=='Season dashboard':
+    from analytics_ui import season_dashboard
+    season_dashboard(data,rows)
+elif page=='Season awards':
+    from analytics_ui import awards
+    awards(data,rows,go)
+elif page in ('Players & lineups','Injuries & availability'):
+    from analytics_ui import unavailable
+    unavailable(page)
 elif page=='Fixtures & results':
     mode=st.radio('Filter status',['All','Upcoming','Completed','Score not yet reported'],horizontal=True)
     week=st.selectbox('Matchday',['All']+[f'Matchday {i}' for i in range(1,39)])
@@ -84,6 +127,7 @@ elif page=='Fixtures & results':
         by={r['id']:r for r in rs};fid2=st.selectbox('Select fixture detail',list(by),format_func=lambda i:label(by[i]))
         m=by[fid2];st.write(m['home']+'  •  '+result_text(m)+'  •  '+m['away'])
         if m['ht_home'] is not None:st.caption(f"Half-time: {m['ht_home']} – {m['ht_away']}")
+        st.button('Open full match details',on_click=go,args=('Match details',fid2,None))
         st.caption('Lineups, ratings, detailed events and live clock are not available with this data source.')
     else:st.info('No fixtures match these filters.')
 elif page=='Club Hub':
@@ -103,15 +147,23 @@ elif page=='Club Hub':
     if future:
         st.dataframe(frame(future[:8]),hide_index=True,width='stretch')
         r=future[0];st.button('Predict next fixture',on_click=go,args=('Match prediction',r['id'],None))
+    from analytics_ui import summary
+    v=summary(rows,club)
+    c=st.columns(4);c[0].metric('Known PPG',v['PPG']);c[1].metric('Goals per match',v['GF per match']);c[2].metric('Conceded per match',v['GA per match']);c[3].metric('Result coverage',f"{v['Coverage %']}%")
+    st.button('Compare clubs',on_click=go,args=('Team comparison',None,club))
     st.caption('No club badge, player portrait, injuries or roster dataset is republished; licensed data required for those features.')
 elif page=='League table':
-    st.subheader('Calculated table from reported results only')
-    t=pd.DataFrame(table(rows));t.insert(0,'Rank',range(1,len(t)+1));t['Last five known']=t.Club.map(lambda c:' '.join(form(rows,c)))
-    st.dataframe(t,hide_index=True,width='stretch')
-    st.caption('Not an official Premier League ranking: 3/1/0 points, sorted by points, goal difference, goals scored and name. Official sanctions and special tie rules are not in this feed. Missing results remain excluded.')
+    st.subheader('League standings' if data.get('provider_table') else 'Calculated table from reported results only')
+    from analytics_ui import compact_table
+    compact_table(rows,go,data.get('provider_table'))
+    if data.get('provider_table'):
+        if sum(r['P'] for r in data['provider_table'])//2!=counts['Completed']:st.warning('Provider results and standings are at different update cutoffs; the displayed standings are the provider table.')
+        st.caption('Football data provided by the Football-Data.org API, free delayed standings.')
+    else:st.caption('Not an official Premier League ranking: 3/1/0 points, sorted by points, goal difference, goals scored and name. Official sanctions and special tie rules are not in this feed. Missing results remain excluded.')
+
 elif page=='Season simulator':
     st.subheader('Conditional season simulation')
-    st.caption('Monte Carlo simulations use frozen known-match probabilities; unknown matches are randomly sampled and equal points are randomly tie-broken, not official goal-difference ranking.')
+    st.caption('Monte Carlo simulations use frozen known-match probabilities and score-derived points; unknown matches are randomly sampled and equal points are randomly tie-broken, not official goal-difference ranking or sanctions.')
     agree=st.checkbox('I understand that unreported earlier games are hypothetically simulated, not actual results.') if counts['Score not yet reported'] else True
     trials=st.select_slider('Scenarios',options=[1000,3000,5000,10000],value=5000)
     if st.button('Run conditional season simulation',disabled=not agree,type='primary'):
@@ -137,7 +189,9 @@ else:
         q=[r for r in data['rows'] if r['season']==y]
         cover.append({'Season':y,'Fixtures':len(q),'Reported finals':sum(r['status']=='Completed' for r in q),'Unreported past scores':sum(r['status']=='Score not yet reported' for r in q),'Upcoming':sum(r['status']=='Upcoming' for r in q)})
     st.dataframe(pd.DataFrame(cover),hide_index=True)
+    if data.get('provider')=='football-data.org':st.markdown('Football data provided by the [Football-Data.org API](https://www.football-data.org/). Current season results and standings supplied by the authorized free delayed service.')
+    else:st.info('No authorized delayed-data feed is active. Server operator may configure the free Football-Data.org API key; visitors are never asked for a secret.')
     st.markdown('[OpenFootball football.json — Public domain](https://github.com/openfootball/football.json) · [OpenFootball England CC0 text archive](https://github.com/openfootball/england) · [CC0 license](https://github.com/openfootball/england/blob/master/LICENSE.md)')
-    st.write('Public-domain JSON fixtures and results are checked against the CC0 text archive for the two newest seasons. Matching scores are verified by unique home/away clubs and season; conflicting records trigger source fallback. The source may lag real games.')
+    st.write('Public-domain JSON fixtures and results are checked against CC0 text archives. When an authorized Football-Data.org key is configured, all 380 current fixtures and 20 table entries are validated by club identity. Both free sources may lag real games.')
     st.warning('Not included: real-time match clock, live events, squad/lineups, injury news, detailed player statistics, FotMob ratings, official photos/crests or video uploads. These require appropriate licensed feeds or rights; none are fabricated.')
     st.caption('Project by Rehan. Independent educational app, not endorsed by Premier League or member clubs.')

@@ -22,3 +22,13 @@ The three JSON schedules plus CC0 text results for 2025/26 and 2026/27 are cache
 Model: chronological whole-day groups, prior Elo, goals, points and form, logistic model vs feed-forward ANN, validation selection by log loss, isolated test segment, final fit on all known completed matches. Simulated seasons are conditional on frozen probabilities; unreported earlier fixtures are hypothetical only with user acknowledgement. Forecasts and title frequencies are not betting advice or guarantees.
 
 Features excluded without authorized data rights: live clock and goals, player injuries/news, lineups/squads, detailed ratings and match events, branded photos/crests. There are no external PL/FPL/FotMob calls. No video option.
+
+## Expanded analytics
+
+MatchLab now has team comparison, detailed fixture centre, dedicated pre-match analysis with outcome-conditioned Poisson scorelines, compact clickable standings, historic season overview and calculated team awards. The two player/availability pages explicitly show source limitations, instead of invented players, injuries or ratings. Historical season selection is available for trends and team awards; forecast season remains 2026/27 until the source schedules are updated.
+
+## Optional authorized free delayed feed
+
+The default public-domain mode requires no key. An operator may separately register for the zero-cost Football-Data.org API plan (https://www.football-data.org/pricing), subject to its terms. Put the operator-owned API token ONLY in the hosting dashboard's server-side secret configuration named FOOTBALL_DATA_API_KEY, or set the environment variable with that name for local operation. Never put it in source code or the public UI. No token is included in this repository.
+
+When authorized the app obtains competition PL matches and standings from API v4, validates 380 fixture identities and 20 standings rows, and uses these data in memory only. The provider table is displayed with attribution. Historical training remains CC0 OpenFootball. No restricted provider responses are bundled or written to disk. The free service is delayed, not live; absent/failed credentials leave partial CC0 results visible. Maintain authorization and comply with provider terms.
