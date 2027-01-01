@@ -1,0 +1,36 @@
+{
+  "fetched_utc": "2027-01-01T21:58:28.075429+00:00",
+  "license": "OpenFootball public domain / CC0 1.0",
+  "files": {
+    "2024-25.json": {
+      "source": "https://raw.githubusercontent.com/openfootball/football.json/master/2024-25/en.1.json",
+      "sha256": "c3d18f552d83382cd4b6b21127adbbfe38e7f8618ddc979fb5404f2df07d0a75",
+      "bytes": 110141
+    },
+    "2025-26.json": {
+      "source": "https://raw.githubusercontent.com/openfootball/football.json/master/2025-26/en.1.json",
+      "sha256": "d6070bdf731546ccf97767f062e8af4bd26dd309dee69f6092025bf9c78f43c1",
+      "bytes": 108493
+    },
+    "2026-27.json": {
+      "source": "https://raw.githubusercontent.com/openfootball/football.json/master/2026-27/en.1.json",
+      "sha256": "bb91f0ab3e8359df163bb9ec98549bfed85e200dd4c32f3bd606b5890d932dd2",
+      "bytes": 55359
+    },
+    "2025-26.txt": {
+      "source": "https://raw.githubusercontent.com/openfootball/england/master/2025-26/1-premierleague.txt",
+      "sha256": "38c1de56c9e9b6662c7efc1420b7e1fe00dddbb502fe72d8f759e773ba3c093b",
+      "bytes": 51782
+    },
+    "2026-27.txt": {
+      "source": "https://raw.githubusercontent.com/openfootball/england/master/2026-27/1-premierleague.txt",
+      "sha256": "4ac909b3d483b71345a06e7649744b2d9a2b3ab68cbdad1866d12372fbebc03a",
+      "bytes": 22970
+    },
+    "CC0_LICENSE.md": {
+      "source": "https://raw.githubusercontent.com/openfootball/england/master/LICENSE.md",
+      "sha256": "36ffd9dc085d529a7e60e1276d73ae5a030b020313e6c5408593a6ae2af39673",
+      "bytes": 6555
+    }
+  }
+}
