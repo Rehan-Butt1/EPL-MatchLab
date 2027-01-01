@@ -1,6 +1,7 @@
 import streamlit as st
 import pandas as pd
 import html,os
+from branding import brand,club_heading
 from open_data import fetch,train,table,form,result_text,simulate,CURRENT,YEARS,LABELS
 st.set_page_config(page_title='EPL MatchLab | Open Data',page_icon='⚽',layout='wide')
 st.markdown("""<style>
@@ -44,7 +45,7 @@ def go(page,match=None,club=None):
         st.session_state['club_selection']=club
         if page=='Team comparison':st.session_state['compare_a']=club
 with st.sidebar:
-    st.title('EPL MatchLab')
+    st.markdown(brand(),unsafe_allow_html=True)
     st.caption('Project by Rehan')
     st.caption('OPEN DATA EDITION • Independent football analytics')
     query=st.query_params
@@ -93,7 +94,7 @@ if page=='Match prediction':
     r=by[fid]
     a,b=st.columns(2)
     for col,club in zip((a,b),(r['home'],r['away'])):
-        col.markdown('**'+club+'**')
+        col.markdown(club_heading(club),unsafe_allow_html=True)
         col.caption('Known recent results: '+' '.join(form(rows,club) or ['Unavailable']))
         col.button('Open '+club+' club hub',on_click=go,args=('Club Hub',None,club),key='club_'+club)
     if st.button('Run prediction',type='primary'):st.session_state['prediction_requested']=fid
@@ -133,7 +134,7 @@ elif page=='Fixtures & results':
         if upcoming:
             fid=st.selectbox('Open prediction for an upcoming fixture',list(upcoming),format_func=lambda i:label(upcoming[i]))
             st.button('Go to selected prediction',on_click=go,args=('Match prediction',fid,None))
-        st.subheader('Match details from public-domain source')
+        st.subheader('Match details from available source')
         by={r['id']:r for r in rs};fid2=st.selectbox('Select fixture detail',list(by),format_func=lambda i:label(by[i]))
         m=by[fid2];st.write(m['home']+'  •  '+result_text(m)+'  •  '+m['away'])
         if m['ht_home'] is not None:st.caption(f"Half-time: {m['ht_home']} – {m['ht_away']}")
@@ -143,8 +144,8 @@ elif page=='Fixtures & results':
 elif page=='Club Hub':
     if st.session_state.get('club_selection') not in clubs:st.session_state['club_selection']=clubs[0]
     club=st.selectbox('Select club',clubs,key='club_selection')
-    record=next(r for r in table(rows) if r['Club']==club)
-    st.markdown('### '+club)
+    record=next(r for r in (data.get('provider_table') or table(rows)) if r['Club']==club)
+    st.markdown(club_heading(club,48),unsafe_allow_html=True)
     q=st.columns(5)
     for col,k in zip(q,['P','W','D','L','Pts']):col.metric(k,record[k])
     st.caption('Most recent known form: '+' '.join(form(rows,club) or ['Unavailable']))
@@ -161,7 +162,7 @@ elif page=='Club Hub':
     v=summary(rows,club)
     c=st.columns(4);c[0].metric('Known PPG',v['PPG']);c[1].metric('Goals per match',v['GF per match']);c[2].metric('Conceded per match',v['GA per match']);c[3].metric('Result coverage',f"{v['Coverage %']}%")
     st.button('Compare clubs',on_click=go,args=('Team comparison',None,club))
-    st.caption('No club badge, player portrait, injuries or roster dataset is republished; licensed data required for those features.')
+    st.caption('Club monograms are original MatchLab graphics, not official crests. Player portraits, injuries and rosters require an authorized feed.')
 elif page=='League table':
     st.subheader('League standings' if data.get('provider_table') else 'Calculated table from reported results only')
     from analytics_ui import compact_table

@@ -1,5 +1,6 @@
 """Additional team-level MatchLab analysis using only OpenFootball public-domain records."""
 import html
+from branding import badge,club_heading
 from urllib.parse import urlencode
 from math import exp,factorial
 import numpy as np
@@ -50,6 +51,7 @@ def prematch(data,fit,rows,go):
     m=upcoming[fid];p=fit['forecasts'][fid]
     h,a=m['home'],m['away']
     x,y=st.columns(2)
+    x.markdown(club_heading(h),unsafe_allow_html=True);y.markdown(club_heading(a),unsafe_allow_html=True)
     x.button('Open '+h+' club',on_click=go,args=('Club Hub',None,h),key='prematch_home')
     y.button('Open '+a+' club',on_click=go,args=('Club Hub',None,a),key='prematch_away')
     outcome_strip(m,p)
@@ -78,7 +80,7 @@ def match_details(rows,go):
     if st.session_state.get('detail_selection') not in opts:st.session_state['detail_selection']=next(iter(opts))
     mid=st.selectbox('Select fixture',list(opts),format_func=lambda i:label(opts[i]),key='detail_selection')
     m=opts[mid];h,a=m['home'],m['away']
-    x,y,z=st.columns([2,1,2]);x.markdown('### '+h);z.markdown('### '+a);y.markdown('### '+(result_text(m) if m['status']=='Completed' else 'VS'))
+    x,y,z=st.columns([2,1,2]);x.markdown(club_heading(h),unsafe_allow_html=True);z.markdown(club_heading(a),unsafe_allow_html=True);y.markdown('### '+(result_text(m) if m['status']=='Completed' else 'VS'))
     x.button('Club: '+h,on_click=go,args=('Club Hub',None,h),key='detail_home');z.button('Club: '+a,on_click=go,args=('Club Hub',None,a),key='detail_away')
     st.caption(f"{m['round']} | {m['date']} {m.get('time') or 'TBC'} local listed kickoff | {m['status']}")
     if m['status']=='Upcoming':
@@ -117,12 +119,14 @@ def compact_table(rows,go,provider_table=None):
     out+=['<th style="padding:7px;text-align:left">'+c+'</th>' for c in cols];out.append('</tr></thead><tbody>')
     for i,r in enumerate(t,1):
         c=r['Club'];q=counts[c];name=html.escape(c);link='?'+urlencode({'view':'club','club':c})
-        vals=[i,f'<a style="text-decoration:none;font-weight:bold;color:#54147a" target="_self" href="{html.escape(link)}">{name}</a>',r['P'],r['W'],r['D'],r['L'],r['GF'],r['GA'],r['GD'],f"<b>{r['Pts']}</b>",html.escape(q['Recent form']),str(q['Coverage %'])+'%']
+        vals=[i,f'<a style="text-decoration:none;font-weight:bold;color:#54147a" target="_self" href="{html.escape(link)}">{badge(c,26)}{name}</a>',r['P'],r['W'],r['D'],r['L'],r['GF'],r['GA'],r['GD'],f"<b>{r['Pts']}</b>",html.escape(q['Recent form']),str(q['Coverage %'])+'%']
         style='background:#f7f1fb' if i%2==0 else 'background:white'
-        out.append(f'<tr style="{style};border-bottom:1px solid #ece3f1">')
+        separator={4:'#2876c8',5:'#d68124',6:'#289a70',17:'#d94852'}.get(i,'#ece3f1');thickness=2 if i in (4,5,6,17) else 1
+        out.append(f'<tr style="{style};border-bottom:{thickness}px solid {separator}">')
         out.extend('<td style="padding:6px">'+str(v)+'</td>' for v in vals);out.append('</tr>')
     out.append('</tbody></table></div>')
     st.markdown(''.join(out),unsafe_allow_html=True)
+    st.caption('Original club-name monograms. Blue: top four; orange/green: provisional European places; red: bottom three. Final European allocation depends on applicable rules and cup results.')
     club=st.selectbox('Open a club from the table',[r['Club'] for r in t],key='table_club')
     st.button('Open selected club',on_click=go,args=('Club Hub',None,club))
 def awards(data,current_rows,go):

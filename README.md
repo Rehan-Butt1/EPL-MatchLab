@@ -32,3 +32,6 @@ MatchLab now has team comparison, detailed fixture centre, dedicated pre-match a
 The default public-domain mode requires no key. An operator may separately register for the zero-cost Football-Data.org API plan (https://www.football-data.org/pricing), subject to its terms. Put the operator-owned API token ONLY in the hosting dashboard's server-side secret configuration named FOOTBALL_DATA_API_KEY, or set the environment variable with that name for local operation. Never put it in source code or the public UI. No token is included in this repository.
 
 When authorized the app obtains competition PL matches and standings from API v4, validates 380 fixture identities and 20 standings rows, and uses these data in memory only. The provider table is displayed with attribution. Historical training remains CC0 OpenFootball. No restricted provider responses are bundled or written to disk. The free service is delayed, not live; absent/failed credentials leave partial CC0 results visible. Maintain authorization and comply with provider terms.
+
+
+Original MatchLab visual identity and text monograms are generated in branding.py; no official third-party crests or portraits are included.
