@@ -35,3 +35,7 @@ When authorized the app obtains competition PL matches and standings from API v4
 
 
 Original MatchLab visual identity and text monograms are generated in branding.py; no official third-party crests or portraits are included.
+
+## SportScore free live match intelligence
+
+The documented SportScore API (https://sportscore.com/developers/football-api/) is used only for derived dashboard display under https://sportscore.com/developers/terms/. Every page visibly links Powered by SportScore. The application caches provider requests at least 90 seconds; never redistributes raw responses, bulk datasets, images or betting data. It adds the provider table when no authorized alternative is configured, fills only exact date/club/kickoff-matched finished results within the last seven UK days without overriding existing finals, and shows available confirmed starting XIs/bench, incidents, substitutions, match statistics, live score clock, club squads and goals/assist leaders. Existing Football-Data.org standings are retained and any different cutoff is displayed. SportScore does not provide injuries or reliable individual match ratings. No synthetic data, protected imagery, raw exports or private data are bundled.

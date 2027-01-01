@@ -97,7 +97,8 @@ def match_details(rows,go):
         avg=sum(r['hg']+r['ag'] for r in known_rs)/max(1,len(known_rs))
         st.metric('Known season average total goals',f'{avg:.2f}',delta=f"{m['hg']+m['ag']-avg:+.2f} match vs known average")
     else:st.info('This fixture date has passed, but the open-data source has not reported a final score. No score or match clock is fabricated.')
-    st.caption('Only listed fixture date, teams, verified full-time and available half-time scores are shown. Possession, shots, in-game events, lineups and player ratings require another authorized feed.')
+    from sportscore_ui import detail_panel
+    detail_panel(m)
 def compare(data,rows,clubs,go):
     st.subheader('Club comparison')
     a,b=st.columns(2)
@@ -146,7 +147,7 @@ def awards(data,current_rows,go):
     if season==CURRENT:
         for i,(col,x) in enumerate(zip(c,(attack,defence,clean))):col.button('Open club',on_click=go,args=('Club Hub',None,x['Club']),key='award_'+str(i))
     st.dataframe(pd.DataFrame(s).sort_values(['PPG','GF per match'],ascending=False)[['Club','Reported played','Coverage %','Points','PPG','GF per match','GA per match','Clean sheets','Clean sheet %']],hide_index=True,width='stretch')
-    st.caption('Player Golden Boot, assist leaders, player XI and individual ratings cannot be calculated reliably without licensed player-level match data.')
+    st.caption('Team-stat awards are independent calculated leaders. Player goals and assists appear below for the current season when available; position-based XI and match ratings are not guessed.')
 def season_dashboard(data,rows):
     st.subheader('Season trends')
     season=st.selectbox('Explore season',list(reversed(YEARS)),key='dashboard_season')
@@ -160,7 +161,7 @@ def season_dashboard(data,rows):
     st.caption('Only actual reported results enter these trends. Missing matchdays appear absent; their goals are not assumed zero.')
 def unavailable(kind):
     st.subheader(kind)
-    st.info('This free, rights-safe data edition does not contain a complete licensed player-level feed.')
+    st.info('SportScore does not provide verified injury reports or medical information.')
     if kind=='Players & lineups':
         st.write('Squads, starting XI, substitutions, player images, ratings, goal/assist leaderboards and a Team of the Season XI are unavailable. No player statistics or player names are guessed.')
     else:st.write('Injury reports, suspension forecasts and individual availability/news cannot be verified from the current open-data source. No medical status or player absence is fabricated.')
