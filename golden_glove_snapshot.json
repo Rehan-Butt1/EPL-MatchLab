@@ -1,0 +1,64 @@
+{
+  "season": "2026-27",
+  "as_of": "2027-01-01T22:34:26.522403+00:00",
+  "completed_matches": 181,
+  "eligible_team_clean_sheets": 99,
+  "verified_full_match": 95,
+  "keeper_changed_or_sent_off": 1,
+  "unverified": 3,
+  "ranking": [
+    {
+      "Player": "Bart Verbruggen",
+      "Club": "Brighton & Hove Albion",
+      "Full-match clean sheets": 11
+    },
+    {
+      "Player": "Antonin Kinsky",
+      "Club": "Tottenham Hotspur",
+      "Full-match clean sheets": 7
+    },
+    {
+      "Player": "David Raya",
+      "Club": "Arsenal",
+      "Full-match clean sheets": 7
+    },
+    {
+      "Player": "James Trafford",
+      "Club": "Leeds United",
+      "Full-match clean sheets": 7
+    },
+    {
+      "Player": "Caoimhin Kelleher",
+      "Club": "Brentford",
+      "Full-match clean sheets": 6
+    },
+    {
+      "Player": "Djordje Petrović",
+      "Club": "Bournemouth",
+      "Full-match clean sheets": 6
+    },
+    {
+      "Player": "Konstantinos Tzolakis",
+      "Club": "Hull City",
+      "Full-match clean sheets": 6
+    },
+    {
+      "Player": "Robin Roefs",
+      "Club": "Sunderland",
+      "Full-match clean sheets": 6
+    },
+    {
+      "Player": "Zion Suzuki",
+      "Club": "Aston Villa",
+      "Full-match clean sheets": 6
+    },
+    {
+      "Player": "Alisson Becker",
+      "Club": "Liverpool",
+      "Full-match clean sheets": 5
+    }
+  ],
+  "method": "MatchLab-derived full-match clean sheets: verified final score, confirmed XI, one starting keeper, no keeper substitution or red card in supplied incidents. Excludes missing evidence; not official Golden Glove.",
+  "source": "SportScore free public match data",
+  "attribution_url": "https://sportscore.com/"
+}

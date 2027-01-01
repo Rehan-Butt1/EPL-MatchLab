@@ -142,13 +142,13 @@ elif page=='Season awards':
     if st.session_state.get('awards_season')==CURRENT:
         from sportscore_ui import player_leaders
         st.subheader('Player goal and assist leaders')
-        player_leaders()
+        player_leaders(rows)
 elif page=='Players & lineups':
     from sportscore_ui import squad_panel,player_leaders
     club=st.selectbox('Choose club squad',clubs,key='players_club')
     squad_panel(club)
     st.subheader('League player leaders')
-    player_leaders()
+    player_leaders(rows)
 elif page=='Injuries & availability':
     from analytics_ui import unavailable
     unavailable(page)

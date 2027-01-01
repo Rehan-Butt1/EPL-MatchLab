@@ -84,17 +84,41 @@ def squad_panel(club):
     st.subheader(club+' published squad')
     st.caption(f'{len(r)} source-listed players; roster, not a confirmed starting XI.')
     st.dataframe(pd.DataFrame(r),hide_index=True,width='stretch')
-def player_leaders():
+    from photos import render_photo,render_credit,lookup_photo
+    featured=[p for p in r if lookup_photo(p['Player'],club)]
+    if featured:
+        with st.expander('Available licensed player portraits'):
+            for p in featured:
+                a,b=st.columns([1,5],vertical_alignment='center')
+                with a:photo=render_photo(p['Player'],club,width=56)
+                with b:
+                    st.markdown('**'+p['Player']+'**')
+                    render_credit(photo)
+def player_leaders(rows=None):
     attribution()
     t=st.tabs(['Golden Boot','Top assists','Golden Glove'])
     for col,stat in zip(t[:2],('goals','assists')):
         with col:
             try:r=leaders(stat)
             except Exception:r=[]
-            if r:st.dataframe(pd.DataFrame(r),hide_index=True,width='stretch')
+            if r:
+                from photos import render_photo,render_credit
+                for player in r:
+                    with st.container(border=True):
+                        a,b,c,d,e=st.columns([.55,.8,3.2,1.1,1.1],vertical_alignment='center')
+                        a.markdown('**#'+str(player['Rank'])+'**')
+                        with b:photo=render_photo(player['Player'],player['Club'],width=54)
+                        with c:
+                            st.markdown('**'+player['Player']+'**')
+                            st.caption(player['Club'])
+                            render_credit(photo)
+                        c1='Goals' if stat=='goals' else 'Assists'
+                        d.metric(c1,player[c1])
+                        e.caption('Matches: '+str(player['Matches'])+' | Min: '+str(player['Minutes']))
+                st.caption('Licensed editorial reference photos show the same verified footballer, sometimes in a previous kit; not current club endorsement. Missing portraits are intentionally not guessed.')
             else:st.info('The provider has not supplied this leaderboard.')
     with t[2]:
-        st.info('Individual goalkeeper clean-sheet rankings are not provided by the documented free SportScore API. The Season Awards page includes calculated team clean-sheet rates; those cannot be assigned to specific goalkeepers.')
+        goalkeeper_panel(rows)
     st.caption('Current-season provider leaders, not official award selections. Match-by-match credited-assist detail, individual match ratings and a complete position-based Team of the Season XI are not guaranteed by this source; none are fabricated.')
 def live_panel():
     attribution()
@@ -116,3 +140,36 @@ def live_panel():
             st.dataframe(pd.DataFrame([{'Home':m['home'],'Away':m['away'],'Kickoff':m['time'],'Status':m['status_text'],'Score':f"{m['hg']}-{m['ag']}" if m['hg'] is not None and m['ag'] is not None else ''} for m in today]),hide_index=True,width='stretch')
         st.caption('Refreshes every 90 seconds while the page is active; provider updates can lag.')
     pulse()
+
+
+def goalkeeper_panel(rows):
+    from pathlib import Path
+    import json
+    from photos import render_photo,render_credit
+    from sportscore_data import keeper_ranking
+    from open_data import CURRENT
+    st.subheader('Golden Glove - MatchLab full-match clean-sheet calculation')
+    st.markdown('[Official Premier League Golden Glove race](https://www.premierleague.com/en/news/4737165/who-has-kept-the-most-clean-sheets-this-season/)')
+    try:snap=json.loads(Path(__file__).with_name('golden_glove_snapshot.json').read_text(encoding='utf-8'))
+    except Exception:snap={}
+    completed=sum(r['status']=='Completed' and r['season']==CURRENT for r in (rows or []))
+    missing=sum(r['status']=='Score not yet reported' and r['season']==CURRENT for r in (rows or []))
+    refresh=st.button('Refresh verified goalkeeper ranking',key='refresh_keepers')
+    if rows and not missing and (refresh or completed>snap.get('completed_matches',0)):
+        with st.spinner('Checking confirmed goalkeeper lineups and match results...'):
+            try:
+                fresh=keeper_ranking(rows)
+                if fresh['verified_full_match']>=snap.get('verified_full_match',0) or fresh['completed_matches']>snap.get('completed_matches',0):snap=fresh
+            except Exception:st.warning('Fresh goalkeeper calculation temporarily unavailable; showing last verified snapshot.')
+    if not snap:st.info('No goalkeeper calculation available yet.');return
+    st.caption('Derived from '+str(snap['completed_matches'])+' completed matches as of '+snap['as_of'][:16].replace('T',' ')+' UTC. Not the official award table.')
+    a,b,c=st.columns(3);a.metric('Verified full-match clean sheets',snap['verified_full_match']);b.metric('Unknown lineup evidence',snap['unverified']);c.metric('Keeper changed / sent off',snap['keeper_changed_or_sent_off'])
+    st.caption(str(snap['verified_full_match'])+' of '+str(snap['eligible_team_clean_sheets'])+' team clean-sheet cases verified. Counts can be lower than official totals; no unknown case assigned.')
+    for i,p in enumerate(snap['ranking'],1):
+        with st.container(border=True):
+            a,b,c,d=st.columns([.55,.8,3.2,1.5],vertical_alignment='center');a.markdown('**#'+str(i)+'**')
+            with b:photo=render_photo(p['Player'],p['Club'],width=54)
+            with c:
+                st.markdown('**'+p['Player']+'**');st.caption(p['Club']);render_credit(photo)
+            d.metric('Full-match clean sheets',p['Full-match clean sheets'])
+    st.caption(snap['method'])

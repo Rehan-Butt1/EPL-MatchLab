@@ -182,3 +182,38 @@ def live():
         except (ValueError,TypeError):continue
         if x:out.append(x)
     return out
+
+
+@st.cache_data(ttl=86400,show_spinner=False)
+def historical_match_detail(mid):
+    return match_detail(mid)
+
+@st.cache_data(ttl=3600,show_spinner=False)
+def keeper_ranking(rows):
+    from collections import Counter,defaultdict
+    final=[r for r in rows if r['season']==CURRENT and r['status']=='Completed']
+    clean=[r for r in final if min(r['hg'],r['ag'])==0]
+    today=datetime.now(timezone.utc).astimezone(UK).date()
+    def detail(r):
+        try:
+            hit=matching(r,historical_fixtures_day(r['date']) if r['date']<(today-timedelta(days=6)).isoformat() else fixtures_day(r['date']),False)
+            mid=r.get('sportscore_id') or (hit['id'] if hit else None)
+            if not mid:return r,None
+            d=historical_match_detail(mid) if r['date']<(today-timedelta(days=6)).isoformat() else match_detail(mid)
+            if key(d['home'])!=key(r['home']) or key(d['away'])!=key(r['away']):return r,None
+            return r,d
+        except Exception:return r,None
+    counts=Counter();clubs=defaultdict(set);eligible=covered=changed=unknown=0
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        for r,d in pool.map(detail,clean):
+            for side,score in [('home',r['ag']),('away',r['hg'])]:
+                if score!=0:continue
+                eligible+=1
+                if not d or d['status']!='finished' or not d['lineups']['confirmed'] or (d['hg'],d['ag'])!=(r['hg'],r['ag']):unknown+=1;continue
+                g=[p for p in d['lineups'][side+'_xi'] if p['Position']=='G']
+                if len(g)!=1:unknown+=1;continue
+                name=g[0]['Player'];events=[e for e in d['events'] if e['side']==side and ((e['sub'] and e['player_out']==name) or (e['card'] and 'red' in e['type'].lower() and e['player']==name))]
+                if events:changed+=1;continue
+                counts[name]+=1;clubs[name].add(r[side]);covered+=1
+    ranking=[{'Player':p,'Club':', '.join(sorted(clubs[p])),'Full-match clean sheets':n} for p,n in sorted(counts.items(),key=lambda it:(-it[1],it[0]))[:10]]
+    return {'season':CURRENT,'as_of':datetime.now(timezone.utc).isoformat(),'completed_matches':len(final),'eligible_team_clean_sheets':eligible,'verified_full_match':covered,'keeper_changed_or_sent_off':changed,'unverified':unknown,'ranking':ranking,'method':'MatchLab-derived full-match clean sheets: verified final score, confirmed XI, one starting keeper, no keeper substitution or red card in supplied incidents. Excludes missing evidence; not official Golden Glove.','source':'SportScore free public match data','attribution_url':'https://sportscore.com/'}

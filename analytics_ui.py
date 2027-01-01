@@ -161,9 +161,11 @@ def season_dashboard(data,rows):
     st.caption('Only actual reported results enter these trends. Missing matchdays appear absent; their goals are not assumed zero.')
 def unavailable(kind):
     st.subheader(kind)
-    st.info('SportScore does not provide verified injury reports or medical information.')
-    if kind=='Players & lineups':
-        st.write('Squads, starting XI, substitutions, player images, ratings, goal/assist leaderboards and a Team of the Season XI are unavailable. No player statistics or player names are guessed.')
-    else:st.write('Injury reports, suspension forecasts and individual availability/news cannot be verified from the current open-data source. No medical status or player absence is fabricated.')
-    st.markdown('[OpenFootball public-domain data project](https://github.com/openfootball/football.json)')
-    st.caption('The remaining fixture, team comparison, pre-match forecasting and season statistics pages use only freely licensed data.')
+    st.info('No licensed structured injury/medical feed is currently connected. Do not infer injuries from absence in a lineup.')
+    st.markdown('### Official current-season availability news')
+    st.link_button('Premier League injury news - all 20 clubs','https://www.premierleague.com/en/latest-player-injuries')
+    st.link_button('Official club-by-club updates and team news','https://www.premierleague.com/en/news/4450606/latest-premier-league-player-injuries-club-by-club-news/')
+    st.caption('These links open the current source reports. MatchLab does not republish protected injury content or invent a return date.')
+    st.markdown('### Optional free absence data feed')
+    st.markdown('[Big Balls Sports Data: Premier League absences](https://bigballsdata.com/premier-league-injury-api) - possible zero-cost feed; it records missed matches and reasons, not a comprehensive current medical report. An operator API key and separate validation are required.')
+    st.caption('No paid subscription, credential, or medical claim is added automatically.')
