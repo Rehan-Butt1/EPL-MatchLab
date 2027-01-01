@@ -1,6 +1,6 @@
 """Source-attributed match, squad and player-leader views. No images or raw provider payloads."""
 import html
-from branding import club_heading, badge
+from branding import club_heading, badge, team_frame
 from datetime import datetime
 from zoneinfo import ZoneInfo
 import pandas as pd
@@ -23,7 +23,8 @@ def player_row(p,d,side):
 def lineup_view(d):
     l=d['lineups']
     if not l['confirmed']:
-        st.info('Both confirmed starting XIs are not yet available from this source. No lineup is guessed.')
+        st.info('Awaiting confirmed starting lineups. The current published squads are shown below, not predicted starting elevens.')
+        squad_preview(d['home'],d['away'])
         return
     st.caption('Provider-confirmed starting XIs; role bands are a visual summary, not measured tactical coordinates.')
     x,y=st.columns(2)
@@ -47,16 +48,26 @@ def lineup_view(d):
             if pitch:st.markdown('<div style="background:#177045;padding:8px;border-radius:9px;border:2px solid #bad8c4">'+''.join(pitch)+'</div>',unsafe_allow_html=True)
             st.caption('Photographs only where independently verified reusable; initials otherwise.')
             for rec in credits:render_credit(rec)
-            st.dataframe(pd.DataFrame([player_row(p,d,side) for p in rows]),hide_index=True,width='stretch')
+            team_frame(pd.DataFrame([player_row(p,d,side) for p in rows]),hide_index=True,width='stretch')
             st.markdown('**Bench ('+str(len(l[side+'_subs']))+')**')
             bench=l[side+'_subs']
-            if bench:st.dataframe(pd.DataFrame([player_row(p,d,side) for p in bench]),hide_index=True,width='stretch')
+            if bench:
+                team_frame(pd.DataFrame([player_row(p,d,side) for p in bench]),hide_index=True,width='stretch')
+                from photos import render_photo
+                for i in range(0,len(bench),3):
+                    for bcol,player in zip(st.columns(3),bench[i:i+3]):
+                        with bcol:
+                            rec=render_photo(player['Player'],labels(d,side),width=42)
+                            st.caption(player['Player']);render_credit(rec)
             else:st.caption('Bench not supplied.')
 @st.fragment(run_every="120s")
 def detail_panel(row):
     attribution()
     try:d=for_fixture(row)
-    except Exception:st.info('Additional match data is temporarily unavailable or the exact fixture is not matched. Existing reported result remains visible.');return None
+    except Exception:
+        st.info('Confirmed match details are not available from the source yet. Current published squads below are not confirmed lineups.')
+        if row.get('status')=='Upcoming':squad_preview(row['home'],row['away'])
+        return None
     st.subheader('SportScore match intelligence')
     if d['status']=='finished' and d['hg'] is not None and d['ag'] is not None:
         a,b,c=st.columns(3);a.metric(d['home'],d['hg']);b.metric('Full time',f"{d['hg']}-{d['ag']}");c.metric(d['away'],d['ag'])
@@ -79,7 +90,7 @@ def detail_panel(row):
                 icon='\u26bd' if e['goal'] else '\U0001f7e5' if 'red' in e['type'].lower() else '\U0001f7e8' if e['card'] else '\u21c4' if e['sub'] else '\u2022'
                 player=e['player_in']+' IN / '+e['player_out']+' OUT' if e['sub'] else e['player']
                 r.append({'Minute':str(e['minute'])+"'",'Club':labels(d,e['side']),'Event':icon+' '+e['type'],'Player / details':player,'Score':f"{e['hg']}-{e['ag']}" if e['hg'] is not None and e['ag'] is not None else ''})
-            st.dataframe(pd.DataFrame(r),hide_index=True,width='stretch')
+            team_frame(pd.DataFrame(r),hide_index=True,width='stretch')
         else:st.info('No match incidents supplied.')
     with tabs[2]:
         if d['stats']:
@@ -98,7 +109,7 @@ def squad_panel(club):
     st.markdown(club_heading(club,34),unsafe_allow_html=True)
     st.subheader('Published squad')
     st.caption(f'{len(r)} source-listed players; roster, not a confirmed starting XI.')
-    st.dataframe(pd.DataFrame(r),hide_index=True,width='stretch')
+    team_frame(pd.DataFrame(r),hide_index=True,width='stretch')
     from photos import render_photo,render_credit,lookup_photo
     featured=[p for p in r if lookup_photo(p['Player'],club)]
     if featured:
@@ -154,7 +165,7 @@ def live_panel():
         except Exception:today=[]
         if today:
             st.subheader("Today's reported fixtures")
-            st.dataframe(pd.DataFrame([{'Home':m['home'],'Away':m['away'],'Kickoff':m['time'],'Status':m['status_text'],'Score':f"{m['hg']}-{m['ag']}" if m['hg'] is not None and m['ag'] is not None else ''} for m in today]),hide_index=True,width='stretch')
+            team_frame(pd.DataFrame([{'Home':m['home'],'Away':m['away'],'Kickoff':m['time'],'Status':m['status_text'],'Score':f"{m['hg']}-{m['ag']}" if m['hg'] is not None and m['ag'] is not None else ''} for m in today]),hide_index=True,width='stretch')
         st.caption('Refreshes every 90 seconds while the page is active; provider updates can lag. Open Match details for a selected fixture to see updated events and lineups.')
     pulse()
 
@@ -222,5 +233,20 @@ def provisional_live_table(rows,base_table=None):
     source=sorted(indexed.values(),key=lambda x:(-x['Pts'],-x['GD'],-x['GF'],x['Club']))
     st.subheader('Provisional live table - if current scores hold')
     st.caption('Independent as-if standings for '+str(used)+' verified in-play fixtures. Not official final points; auto-refresh every 90 seconds.')
-    st.dataframe(pd.DataFrame([{'Rank':i,'Club':r['Club'],'P':r['P'],'W':r['W'],'D':r['D'],'L':r['L'],'GF':r['GF'],'GA':r['GA'],'GD':r['GD'],'Pts':r['Pts']} for i,r in enumerate(source,1)]),hide_index=True,width='stretch')
+    team_frame(pd.DataFrame([{'Rank':i,'Club':r['Club'],'P':r['P'],'W':r['W'],'D':r['D'],'L':r['L'],'GF':r['GF'],'GA':r['GA'],'GD':r['GD'],'Pts':r['Pts']} for i,r in enumerate(source,1)]),hide_index=True,width='stretch')
     attribution()
+
+def squad_preview(home,away):
+    from photos import render_photo,render_credit
+    for col,club in zip(st.columns(2),(home,away)):
+        with col:
+            st.markdown(club_heading(club,34),unsafe_allow_html=True)
+            try: players=squad(club)
+            except Exception:players=[]
+            if not players:st.info('Published squad unavailable');continue
+            st.caption(f'{len(players)} roster players; not confirmed XI.')
+            for i in range(0,len(players),3):
+                for cell,player in zip(st.columns(3),players[i:i+3]):
+                    with cell:
+                        rec=render_photo(player['Player'],club,width=42)
+                        st.caption(player['Player']);render_credit(rec)

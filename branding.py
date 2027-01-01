@@ -7,7 +7,11 @@ PALETTE=['#44245e','#285c74','#38736d','#70465e','#545c83','#8a4f3d','#57567e']
 # Newly created text shields, not official club crests; colors are generic visual identity cues.
 CLUB_COLORS={'Arsenal':('#b52335','#f6f4ef'),'Aston Villa':('#692d4a','#aad5e9'),'Bournemouth':('#a92438','#f7f4ef'),'Brentford':('#b72b3c','#f4d16e'),'Brighton & Hove Albion':('#245bb2','#fff'),'Chelsea':('#17438d','#fff'),'Coventry City':('#287aa3','#fff'),'Crystal Palace':('#234e9b','#f0a8aa'),'Everton':('#214caa','#fff'),'Fulham':('#27272d','#fff'),'Hull City':('#ad6c11','#151515'),'Ipswich Town':('#24559e','#fff'),'Leeds United':('#e5cb44','#1b2c57'),'Liverpool':('#a42438','#f5e6cc'),'Manchester City':('#83c8e8','#19334c'),'Manchester United':('#b3243d','#fff'),'Newcastle United':('#27292c','#fff'),'Nottingham Forest':('#ac263d','#fff'),'Sunderland':('#b52c43','#fff'),'Tottenham Hotspur':('#202a51','#fff'),'West Ham United':('#6a3454','#b5e2f1'),'Wolverhampton Wanderers':('#dbab28','#17242d')}
 
+def canonical_club(club):
+    return {'Brighton Hove Albion':'Brighton & Hove Albion','Bournemouth AFC':'Bournemouth','AFC Bournemouth':'Bournemouth','Man Utd':'Manchester United','Man City':'Manchester City','Tottenham':'Tottenham Hotspur','Wolves':'Wolverhampton Wanderers'}.get(str(club),str(club))
+
 def badge(club, size=30):
+    club=canonical_club(club)
     label=ABBR.get(club, ''.join(v[0] for v in club.split() if v)[:3].upper())
     colour,ink=CLUB_COLORS.get(club,(PALETTE[int(hashlib.sha256(club.encode()).hexdigest()[:4],16)%len(PALETTE)],'#fff'))
     return f'<span title="Original text shield for {html.escape(club,quote=True)}; not an official crest" style="display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;width:{size}px;height:{size+3}px;background:{colour};color:{ink}!important;font:850 {max(9,size//3)}px/1 sans-serif;letter-spacing:-.4px;clip-path:polygon(50% 0%,97% 12%,91% 72%,50% 100%,9% 72%,3% 12%);box-shadow:inset 0 0 0 1px #ffffff88;vertical-align:middle;margin-right:7px;padding-bottom:2px">{html.escape(label)}</span>'
@@ -33,3 +37,32 @@ def brand():
 def favicon_path():
     from pathlib import Path
     return str(Path(__file__).with_name("matchlab_icon.png"))
+
+def badge_uri(club):
+    """Original PNG shield for native table image columns; no third-party artwork."""
+    from PIL import Image, ImageDraw, ImageFont
+    from io import BytesIO
+    import base64
+    club=canonical_club(club)
+    label=ABBR.get(club,''.join(v[0] for v in club.split() if v)[:3].upper())
+    colour,ink=CLUB_COLORS.get(club,(PALETTE[int(hashlib.sha256(club.encode()).hexdigest()[:4],16)%len(PALETTE)],'#fff'))
+    im=Image.new('RGBA',(96,104),(0,0,0,0)); d=ImageDraw.Draw(im)
+    d.polygon([(48,2),(92,15),(87,71),(48,102),(9,71),(4,15)],fill=colour)
+    d.line([(48,3),(90,16),(85,70),(48,99),(11,70),(6,16),(48,3)],fill=ink,width=2)
+    try:f=ImageFont.load_default(size=28)
+    except TypeError:f=ImageFont.load_default()
+    box=d.textbbox((0,0),label,font=f);d.text(((96-(box[2]-box[0]))/2,42-(box[1]+box[3])/2),label,font=f,fill=ink)
+    b=BytesIO();im.save(b,format='PNG');return 'data:image/png;base64,'+base64.b64encode(b.getvalue()).decode()
+
+def team_frame(df,**kwargs):
+    """Add logos beside club-name columns instead of changing data or sorting."""
+    import streamlit as st
+    from functools import lru_cache
+    cached=lru_cache(maxsize=100)(badge_uri)
+    d=df.copy();config=kwargs.pop('column_config',{}) or {}
+    for col in list(df.columns):
+        if str(col).lower() in ('club','team','home','away'):
+            image_col=str(col)+' badge'
+            d.insert(d.columns.get_loc(col),image_col,d[col].map(lambda v:cached(str(v)) if v else None))
+            config[image_col]=st.column_config.ImageColumn(' ',width='small',help='Original MatchLab club shield')
+    st.dataframe(d,column_config=config,**kwargs)

@@ -1,6 +1,6 @@
 """Additional team-level MatchLab analysis using only OpenFootball public-domain records."""
 import html
-from branding import badge,club_heading,fixture_cards
+from branding import badge,club_heading,fixture_cards,team_frame
 from urllib.parse import urlencode
 from math import exp,factorial
 import numpy as np
@@ -61,11 +61,11 @@ def prematch(data,fit,rows,go):
     c2.metric(h+' model goals',f"{score['mean_h']:.2f}")
     c3.metric(a+' model goals',f"{score['mean_a']:.2f}")
     q=pd.DataFrame(score['top']);q['Probability']=q.Probability.map(lambda x:f'{x:.1%}')
-    st.dataframe(q,hide_index=True,width='stretch')
+    team_frame(q,hide_index=True,width='stretch')
     st.caption(f"Exact-score probabilities use smoothed prior home/away scoring rates ({score['sample_h']} home and {score['sample_a']} away known matches), then normalize each win/draw/loss region to match the classifier. These are model-derived goals, not provider-measured xG.")
     st.subheader('Team form and matchup')
     sm=[summary(rows,c) for c in (h,a)]
-    st.dataframe(pd.DataFrame(sm)[['Club','Reported played','Coverage %','PPG','GF per match','GA per match','Recent form']],hide_index=True,width='stretch')
+    team_frame(pd.DataFrame(sm)[['Club','Reported played','Coverage %','PPG','GF per match','GA per match','Recent form']],hide_index=True,width='stretch')
     last=head_to_head(data['rows'],h,a)
     st.subheader('Recent available head-to-head')
     if last:st.markdown(fixture_cards(last[:8]),unsafe_allow_html=True)
@@ -73,10 +73,11 @@ def prematch(data,fit,rows,go):
     st.caption('Unreported games are not treated as wins, losses or draws. Form and model inputs are based on known data only.')
 def match_details(rows,go):
     st.subheader('Fixture and result centre')
-    opts={r['id']:r for r in sorted(rows,key=lambda r:(r['date'] or '',r['time'] or ''),reverse=True)}
-    filtered=st.radio('Match state',['Completed','Upcoming','Score not yet reported','All'],horizontal=True,key='detail_filter')
+    filtered=st.radio('Match state',['Upcoming','Completed','All','Score not yet reported'],horizontal=True,key='detail_filter')
+    opts={r['id']:r for r in sorted(rows,key=lambda r:(r['date'] or '',r['time'] or ''),reverse=filtered=='Completed')}
     opts={k:v for k,v in opts.items() if filtered=='All' or v['status']==filtered}
     if not opts:st.info('No fixtures in this selection.');return
+    st.caption(f'{len(opts)} fixtures available in this selection. Select any match; confirmed XIs appear when officially supplied.')
     if st.session_state.get('detail_selection') not in opts:st.session_state['detail_selection']=next(iter(opts))
     mid=st.selectbox('Select fixture',list(opts),format_func=lambda i:label(opts[i]),key='detail_selection')
     m=opts[mid];h,a=m['home'],m['away']
@@ -105,7 +106,7 @@ def compare(data,rows,clubs,go):
     h=a.selectbox('Club A',clubs,key='compare_a');away=b.selectbox('Club B',[c for c in clubs if c!=h],key='compare_b')
     a.markdown(club_heading(h,36),unsafe_allow_html=True);b.markdown(club_heading(away,36),unsafe_allow_html=True)
     sm=[summary(rows,c) for c in (h,away)]
-    st.dataframe(pd.DataFrame(sm),hide_index=True,width='stretch')
+    team_frame(pd.DataFrame(sm),hide_index=True,width='stretch')
     chart=pd.DataFrame(sm)[['Club','PPG','GF per match','GA per match']].set_index('Club')
     st.bar_chart(chart,height=240)
     a.button('Open '+h+' hub',on_click=go,args=('Club Hub',None,h),key='comp_h');b.button('Open '+away+' hub',on_click=go,args=('Club Hub',None,away),key='comp_a')
@@ -151,7 +152,7 @@ def awards(data,current_rows,go):
     c[2].metric('Best clean-sheet rate',clean['Club'],f"{clean['Clean sheet %']}%")
     if season==CURRENT:
         for i,(col,x) in enumerate(zip(c,(attack,defence,clean))):col.button('Open club',on_click=go,args=('Club Hub',None,x['Club']),key='award_'+str(i))
-    st.dataframe(pd.DataFrame(s).sort_values(['PPG','GF per match'],ascending=False)[['Club','Reported played','Coverage %','Points','PPG','GF per match','GA per match','Clean sheets','Clean sheet %']],hide_index=True,width='stretch')
+    team_frame(pd.DataFrame(s).sort_values(['PPG','GF per match'],ascending=False)[['Club','Reported played','Coverage %','Points','PPG','GF per match','GA per match','Clean sheets','Clean sheet %']],hide_index=True,width='stretch')
     st.caption('Team-stat awards are independent calculated leaders. Player goals and assists appear below for the current season when available; position-based XI and match ratings are not guessed.')
 def season_dashboard(data,rows):
     st.subheader('Season trends')

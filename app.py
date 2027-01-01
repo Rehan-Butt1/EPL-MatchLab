@@ -1,7 +1,7 @@
 import streamlit as st
 import pandas as pd
 import html,os
-from branding import brand,club_heading,favicon_path,fixture_cards
+from branding import brand,club_heading,favicon_path,fixture_cards,team_frame
 from open_data import fetch,train,table,form,result_text,simulate,CURRENT,YEARS,LABELS
 st.set_page_config(page_title='EPL MatchLab | Open Data',page_icon=favicon_path(),layout='wide')
 st.markdown("""<style>
@@ -171,7 +171,7 @@ elif page=='Fixtures & results':
             st.markdown('### Fixture cards')
             st.markdown(fixture_cards(preview),unsafe_allow_html=True)
             st.caption('Original club-name text shields, not official badges. Full fixture list below.')
-        st.dataframe(frame(rs),hide_index=True,width='stretch')
+        team_frame(frame(rs),hide_index=True,width='stretch')
         upcoming={r['id']:r for r in rs if r['status']=='Upcoming'}
         if upcoming:
             fid=st.selectbox('Open prediction for an upcoming fixture',list(upcoming),format_func=lambda i:label(upcoming[i]))
@@ -225,7 +225,7 @@ elif page=='Season simulator':
         st.session_state['open_sim']=(data['revision'],trials,simulate(rows,fit['forecasts'],trials))
     sim=st.session_state.get('open_sim')
     if sim and sim[0]==data['revision'] and agree:
-        st.dataframe(pd.DataFrame(sim[2]).round(2),hide_index=True,width='stretch')
+        team_frame(pd.DataFrame(sim[2]).round(2),hide_index=True,width='stretch')
         st.caption(f'{sim[1]:,} scenarios. These conditional model frequencies are not calibrated real-world title probabilities.')
 elif page=='Model evaluation':
     st.subheader('Chronological evaluation')
@@ -234,7 +234,7 @@ elif page=='Model evaluation':
     x.metric('Training rows',fit['train']);y.metric('Validation rows',fit['validation']);z.metric('Untouched test rows',fit['test'])
     m=pd.DataFrame(fit['scores'])
     for col in ['Validation accuracy','Test accuracy']:m[col]=m[col].map(lambda v:f'{v:.1%}')
-    st.dataframe(m,hide_index=True,width='stretch')
+    team_frame(m,hide_index=True,width='stretch')
     st.write('Features: prior Elo difference, latest five games and home/away venue form (goals for, against, points and win rate). Every date is evaluated before its results enter accumulated team history. Model selection uses validation log loss; the test segment is untouched. Final model refits all available completed rows.')
     st.caption('Missing results and roster/player quality are not imputed. Model accuracy is uncertain on future matches; no betting guidance is provided.')
 else:
@@ -243,7 +243,7 @@ else:
     for y in YEARS:
         q=[r for r in data['rows'] if r['season']==y]
         cover.append({'Season':y,'Fixtures':len(q),'Reported finals':sum(r['status']=='Completed' for r in q),'Unreported past scores':sum(r['status']=='Score not yet reported' for r in q),'Upcoming':sum(r['status']=='Upcoming' for r in q)})
-    st.dataframe(pd.DataFrame(cover),hide_index=True)
+    team_frame(pd.DataFrame(cover),hide_index=True)
     if data.get('provider')=='football-data.org':st.markdown('Football data provided by the [Football-Data.org API](https://www.football-data.org/). Current season results and standings supplied by the authorized free delayed service.')
     elif data.get('provider')=='sportscore':st.markdown('[Powered by SportScore](https://sportscore.com/). Free table and exact-matched results; source can lag.')
     else:st.info('No authorized delayed-data feed is active. Server operator may configure the free Football-Data.org API key; visitors are never asked for a secret.')
