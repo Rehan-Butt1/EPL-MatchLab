@@ -28,7 +28,13 @@ def normalise(payload,clubs):
     if not isinstance(payload,dict): raise ValueError('unexpected response')
     data=payload.get('data',payload)
     records=data if isinstance(data,list) else next((data[k] for k in ('injuries','absences','items','results') if isinstance(data,dict) and isinstance(data.get(k),list)),None)
-    if records is None: raise ValueError('unexpected response')
+    if records is None:
+        def describe(x,depth=0):
+            if depth>3:return type(x).__name__
+            if isinstance(x,dict):return {str(k)[:60]:describe(v,depth+1) for k,v in list(x.items())[:20]}
+            if isinstance(x,list):return {'count':len(x),'first':describe(x[0],depth+1) if x else None}
+            return type(x).__name__
+        return {'error':'Provider responded, but the data format was not recognized.', 'response_shape':str(describe(payload))[:900]}
     known={key(c):c for c in clubs}
     meta=payload.get('meta') or {}
     now=datetime.now(timezone.utc).date()
@@ -75,7 +81,9 @@ def panel(clubs):
         st.info('Absence API key not configured in server secrets.');return
     result=fetch(hashlib.sha256(secret.encode()).hexdigest(),tuple(clubs),secret)
     if result.get('error'):
-        st.warning(result['error']);return
+        st.warning(result['error'])
+        if result.get('response_shape'):st.caption('Response field structure (no values): '+result['response_shape'])
+        return
     st.success('Absence API connected successfully.')
     if result['as_of']:st.caption('Provider as of: '+result['as_of'])
     if result['stale']:st.warning('Provider marks its data as stale.')
