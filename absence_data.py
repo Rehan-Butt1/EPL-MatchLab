@@ -25,6 +25,7 @@ def pick(row,*names):
     return ''
 
 def normalise(payload,clubs):
+    if isinstance(payload,list):payload={'data':payload}
     if not isinstance(payload,dict): raise ValueError('unexpected response')
     data=payload.get('data',payload)
     records=data if isinstance(data,list) else next((data[k] for k in ('injuries','absences','items','results') if isinstance(data,dict) and isinstance(data.get(k),list)),None)
@@ -36,7 +37,7 @@ def normalise(payload,clubs):
             return type(x).__name__
         return {'error':'Provider responded, but the data format was not recognized.', 'response_shape':str(describe(payload))[:900]}
     known={key(c):c for c in clubs}
-    meta=payload.get('meta') or {}
+    meta=payload.get('meta') or {};meta=meta if isinstance(meta,dict) else {}
     now=datetime.now(timezone.utc).date()
     output=[];seen=set()
     for row in records:
@@ -66,8 +67,15 @@ def fetch(fingerprint,clubs,_token):
         r=requests.get('https://api.bigballsdata.com/v1/injuries',params={'sport':'football','league':'epl'},headers={'Authorization':'Bearer '+_token,'Accept':'application/json'},timeout=18)
         if r.status_code!=200:
             return {'error':{401:'API credential rejected (401).',403:'Endpoint not enabled for this account (403).',429:'Free API rate limit reached (429); retry later.'}.get(r.status_code,'Source returned HTTP '+str(r.status_code)+'.')}
-        return normalise(r.json(),clubs)
-    except ValueError:return {'error':'Connected, but provider response format was not recognized.'}
+        def describe(x,depth=0):
+            if depth>3:return type(x).__name__
+            if isinstance(x,dict):return {str(k)[:60]:describe(v,depth+1) for k,v in list(x.items())[:20]}
+            if isinstance(x,list):return {'count':len(x),'first':describe(x[0],depth+1) if x else None}
+            return type(x).__name__
+        try: payload=r.json()
+        except ValueError:return {'error':'Authenticated endpoint returned non-JSON content.', 'response_shape':str(r.headers.get('Content-Type','unknown'))[:100]}
+        try:return normalise(payload,clubs)
+        except (ValueError,TypeError,AttributeError,KeyError):return {'error':'Authenticated response could not be parsed.', 'response_shape':str(describe(payload))[:900]}
     except requests.RequestException:return {'error':'Provider temporarily unavailable.'}
 
 @st.fragment(run_every='900s')
