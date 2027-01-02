@@ -1,13 +1,14 @@
 {
-  "checked_at": "2027-01-01T22:47:36+00:00",
+  "checked_at": "2027-01-02T02:57:48+00:00",
   "clubs": 20,
-  "fingerprint": "156f2442ceac6b6903fa8f6d94aaf84a72abf2c5d090d1ece8e15a1436f67c9e",
+  "fingerprint": "76f06037bb61f3d8271c31c7a673bf371201af0e4a457d9af7047d82ddbc04c7",
   "fixture_status_counts": {
-    "finished": 1
+    "finished": 1,
+    "upcoming": 7
   },
   "fixture_window_uk": [
-    "2026-12-31",
-    "2027-01-01"
+    "2027-01-01",
+    "2027-01-02"
   ],
   "leaderboards_verified": true,
   "schema": 1,
