@@ -1,10 +1,11 @@
 {
-  "checked_at": "2027-01-02T10:09:17+00:00",
+  "checked_at": "2027-01-02T16:54:59+00:00",
   "clubs": 20,
-  "fingerprint": "76f06037bb61f3d8271c31c7a673bf371201af0e4a457d9af7047d82ddbc04c7",
+  "fingerprint": "993157eb313c1165f077f569afebbbd4d96a8c52411924ce0c9783fb87b08e6f",
   "fixture_status_counts": {
-    "finished": 1,
-    "upcoming": 7
+    "finished": 5,
+    "live": 2,
+    "upcoming": 1
   },
   "fixture_window_uk": [
     "2027-01-01",
@@ -14,5 +15,5 @@
   "schema": 1,
   "source": "SportScore",
   "source_url": "https://sportscore.com/",
-  "table_completed_matches": 181
+  "table_completed_matches": 182
 }
